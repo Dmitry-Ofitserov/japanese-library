@@ -66,8 +66,10 @@ function paintBar(key){
     de.title=dn+' '+(key==='words'?'words':'kanji')+' due for review';
     { const pe=$('.permf',el); if(pe && !pe.hidden) pe.style.width=Math.min(parseFloat(pe.style.width)||0,segL*100)+'%'; }
     { const ee=$('.easyf',el); if(ee && !ee.hidden) ee.style.width=Math.min(parseFloat(ee.style.width)||0,segL*100)+'%'; }
-    const dc=$('.dn:not(.pmn):not(.emn)',el); dc.hidden=!(dn>0); $('b',dc).textContent=dn; dc.title=de.title; }
-  ghost.style.width=Math.min(100,Math.max(0,gf*100))+'%'; pot.style.width=Math.min(100,Math.max(0,pf*100))+'%';
+    const dc=$('.dn:not(.pmn):not(.emn)',el); dc.hidden=!(dn>0); $('b',dc).textContent=dn; dc.title=de.title;
+    /* the goal marker only shows beyond the learned span, never through its segments */
+    ghost.style.left=fT*100+'%'; ghost.style.width=Math.max(0,gf-fT)*100+'%'; }
+  pot.style.width=Math.min(100,Math.max(0,pf*100))+'%';
   const d=Math.round(t-v); plus.textContent=d>0?'+'+d:'';
   $('.track',el).setAttribute('aria-valuenow',Math.round(v));
 }

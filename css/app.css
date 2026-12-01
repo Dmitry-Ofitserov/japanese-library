@@ -243,7 +243,7 @@ rt{font-size:.45em;font-weight:400;color:var(--muted)}
 #pb-kanji .track{height:7px}
 .pot{position:absolute;left:0;top:0;bottom:0;border-radius:999px;display:block;width:0;background:color-mix(in srgb,var(--pc) 16%,#000)}
 .ghost,.fill{position:absolute;left:0;top:0;bottom:0;border-radius:999px;display:block;width:0}
-.ghost{background:repeating-linear-gradient(-45deg,#e0a100 0 6px,#c98a00 6px 12px);opacity:.9}
+.ghost{background:color-mix(in srgb,#e0a100 45%,transparent)}
 .fill{background:var(--pc);overflow:hidden}
 .fill{z-index:2}
 /* permanently learned words: polished gold, a bright band along the top and a darker rim below */
@@ -277,8 +277,8 @@ rt{font-size:.45em;font-weight:400;color:var(--muted)}
 .pb.tween .due{transition:left .7s cubic-bezier(.3,.7,.2,1),width .7s cubic-bezier(.3,.7,.2,1)}
 .fill::after{content:"";position:absolute;left:5px;right:5px;top:2px;height:2px;border-radius:999px;background:rgba(255,255,255,.4)}
 .fill::before{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.55) 50%,transparent 70%);background-size:220% 100%;opacity:0;animation:sweep 2.6s linear infinite}
-.pb.tween .fill,.pb.tween .ghost,.pb.tween .pot{transition:width .7s cubic-bezier(.3,.7,.2,1)}
-.pb.tween .hardf,.pb.tween .tomf,.pb.tween .due{transition:left .7s cubic-bezier(.3,.7,.2,1),width .7s cubic-bezier(.3,.7,.2,1)}
+.pb.tween .fill,.pb.tween .pot{transition:width .7s cubic-bezier(.3,.7,.2,1)}
+.pb.tween .hardf,.pb.tween .tomf,.pb.tween .due,.pb.tween .ghost{transition:left .7s cubic-bezier(.3,.7,.2,1),width .7s cubic-bezier(.3,.7,.2,1)}
 /* hard words: flat red; coming due tomorrow: the stage colour, a bit darker */
 .hardf{position:absolute;top:0;bottom:0;display:block;width:0;border-radius:999px;z-index:3;pointer-events:auto;background:#e5484d}
 .tomf{position:absolute;top:0;bottom:0;display:block;width:0;border-radius:999px;z-index:2;pointer-events:auto;background:color-mix(in srgb,var(--pc) 72%,#000)}
