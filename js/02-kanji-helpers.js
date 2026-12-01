@@ -37,19 +37,23 @@ function kPickInfo(){
 }
 /* the kanji page's review panel: picked blocks (or the due ones), hard kanji, pick the due blocks */
 function kPickBarHTML(){
-  const p=kPickInfo(), nums=[...S.kpick].sort((a,b)=>a-b).map(b=>b+1), bl=kbBlocks(), due=bl.filter(k=>k.isDue), dn=due.reduce((a,k)=>a+k.tot,0);
+  const p=kPickInfo(), nums=[...S.kpick].sort((a,b)=>a-b).map(b=>b+1), bl=kbBlocks(), due=bl.filter(k=>k.isDue), dtd=bl.filter(k=>k.isDue||(k.lc&&SD(k.lc)===today())), dn=due.reduce((a,k)=>a+k.tot,0);
   const sel=[...S.kpick], hf=wbHardWords('f',sel,'K').length, hb=wbHardWords('b',sel,'K').length, n=p.b?p.n:dn, st=bl.filter(k=>k.act && !k.fresh).length;
   return '<div class="kpbar" id="kpbar"><span class="kpi">'+(p.b?'<b>'+p.b+'</b> block'+(p.b===1?'':'s')+' picked ('+(nums.length>6?nums.slice(0,6).join(', ')+'…':nums.join(', '))+') · '+p.n+' kanji'+(p.nw?' · '+p.nw+' new':''):(due.length?'<b>'+due.length+'</b> block'+(due.length===1?'':'s')+' due · '+dn+' kanji':'No kanji blocks due')+' · '+st+' of '+bl.length+' started · tap blocks in the map to pick them')+'</span>'+
     '<button class="btn pri" data-krev'+(n?'':' disabled')+' title="字 → keyword: advances the block count">'+(p.b?'Review picked':'Review due')+' · '+n+'</button>'+
     '<button class="btn" data-khard="f"'+(hf?'':' disabled')+' title="Hard kanji, kanji shown">Hard 字→kw · '+hf+'</button><button class="btn" data-khard="b"'+(hb?'':' disabled')+' title="Hard kanji, keyword shown">Hard kw→字 · '+hb+'</button>'+
-    '<button class="btn" data-kdue'+(due.length?'':' disabled')+'>Pick due · '+due.length+'</button>'+(p.b?'<button class="btn" data-kclr>Clear</button>':'')+'</div>';
+    '<button class="btn" data-kdue'+(due.length?'':' disabled')+'>Pick due · '+due.length+'</button><button class="btn" data-ktoday'+(dtd.length?'':' disabled')+' title="Due now, plus the blocks already reviewed today">Pick due today · '+dtd.length+'</button>'+
+    '<span class="krange"><input type="number" inputmode="numeric" id="kRa" min="1" placeholder="from" aria-label="First block">–<input type="number" inputmode="numeric" id="kRb" min="1" placeholder="to" aria-label="Last block"><button class="btn" data-krange="add">Add</button><button class="btn" data-krange="rm">Remove</button></span>'+
+    (p.b?'<button class="btn" data-kclr>Clear</button>':'')+'</div>';
 }
 function paintKpick(){
   view.querySelectorAll('.msq .mb[data-b]').forEach(m=>m.classList.toggle('sel',S.kpick.has(+m.dataset.b)));
   view.querySelectorAll('.blk[data-b]').forEach(m=>m.classList.toggle('sel',S.kpick.has(+m.dataset.b)));
+  const nbk=Math.ceil((S.deck||[]).length/KBS);
+  view.querySelectorAll('.msall[data-ksq]').forEach(ab=>{ const b0=+ab.dataset.ksq, tot=Math.min(16,nbk-b0); let c=0; for(let i=b0;i<b0+16;i++) if(S.kpick.has(i)) c++; ab.textContent=(tot>0 && c>=tot)?'clear':'all'; });
   const bar=$('#kpbar'); if(bar) bar.outerHTML=kPickBarHTML();
 }
-/* review the picked blocks: block by block in deck order, kanji shuffled inside a block (or all mixed with "Mix blocks") */
+/* review the picked blocks: every kanji of every block in one random order */
 function kStart(){ if(!S.deck) return; wbStart('blk',{kind:'K',sel:[...S.kpick].sort((a,b)=>a-b)}); }
 
 /* mnemonics edited in the app: one store document per 100 frames, newest edit wins */

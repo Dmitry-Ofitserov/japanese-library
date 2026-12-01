@@ -8,7 +8,7 @@ function cardBrief(key){ const it=S.cat.get(key)||S.wcat.get(key); if(!it) retur
   if(it.kind==='W'){ const e=it.w; return {f:'<span lang="ja">'+furi(e.word,e.reading)+'</span>', b:esc(lxEn(e))}; }
   if(it.kind==='K'){ const k=it.k; return {f:'<span lang="ja" class="rvpk">'+esc(k.k)+'</span>', b:esc(k.kw||'—')}; }
   const L=lineOf(it.gid,it.n); return L?{f:'<span lang="ja">'+jpHTML(L)+'</span>', b:esc(L.t||'')}:null; }
-setInterval(()=>{ const s=S.sess, el=document.querySelector('.rvtime b'); if(!s||!el) return; el.textContent=lxClock((s.act||0)/1000+(s.tStart?Math.min(RVCAP/1000,(performance.now()-s.tStart)/1000):0)); },1000); S.rvMix=LS.get('rvMix',false);
+setInterval(()=>{ const s=S.sess, el=document.querySelector('.rvtime b'); if(!s||!el) return; el.textContent=lxClock((s.act||0)/1000+(s.tStart?Math.min(RVCAP/1000,(performance.now()-s.tStart)/1000):0)); },1000);
 function kKeyOf(x,dir){ const k=x.k, key='K|'+k.k+'|'+dir; S.wcat.set(key,{kind:'K',id:k.k,dir,k}); return key; }
 const xKeyOf=(x,dir)=>x.kk?kKeyOf(x,dir):wKeyOf(x,dir);
 const ridOf=it=>it.kind==='K'?'K|'+it.id:it.id;
@@ -16,8 +16,8 @@ function wKeyOf(x,dir){ const e=x.e||x; if(!e.inst && S.wpend && S.wpend.get(e.w
 /* mode: 'blk' block review · 'hf' hard words, Japanese shown · 'hb' hard words, English shown · 'en' English round of the last block review */
 function wbStart(mode,opt){
   opt=opt||{}; const kind=opt.kind==='K'?'K':'W', bl=blocksOf(kind), sel=(opt.sel||[]).filter(i=>bl[i]); let xs=[], dir='f', blocks=[];
-  /* block by block (each block's words shuffled), or with the switch on, every word of every block in one random order */
-  if(mode==='blk' || mode==='enb'){ blocks=sel.length?sel.map(i=>bl[i]):bl.filter(k=>k.isDue); blocks.forEach(k=>{ xs.push(...shuffle(k.ws.slice())); }); if(S.rvMix) xs=shuffle(xs);
+  /* every word of every block in one random order, so a card never betrays the block next to it */
+  if(mode==='blk' || mode==='enb'){ blocks=sel.length?sel.map(i=>bl[i]):bl.filter(k=>k.isDue); blocks.forEach(k=>{ xs.push(...k.ws.slice()); }); xs=shuffle(xs);
     if(kind==='W' && S.lxs.dir==='ej'){ mode='en'; dir='b'; } }
   else if(mode==='hf'||mode==='hb'){ dir=mode==='hb'?'b':'f'; xs=shuffle(wbHardWords(dir,sel,kind)); }
   else if(mode==='en'){ dir='b'; xs=shuffle((S.wbLast||[]).slice()); }

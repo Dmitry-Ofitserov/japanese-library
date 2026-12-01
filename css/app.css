@@ -1104,3 +1104,13 @@ ruby{ruby-align:center;ruby-position:over}
 #mtip.wbt .wgc span{position:static;transform:none;font-size:min(12cqw,calc(56cqw/var(--n)))}
 #mtip.wbt .wgc small{font:400 9.5px/1.25 var(--f-ui);color:var(--muted);max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
+
+/* block picking: per-square select buttons and block-number range inputs */
+.wmall{font:600 10px/1.4 var(--f-ui);padding:1px 8px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--muted);cursor:pointer}
+.wmall:hover{color:var(--fg);border-color:var(--accent)}
+.msall{position:absolute;top:3px;right:3px;z-index:3;font:600 10px/1.4 var(--f-ui);padding:2px 8px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--muted);cursor:pointer}
+.msall:hover{color:var(--fg);border-color:var(--accent)}
+.wbrange,.krange{display:inline-flex;align-items:center;gap:4px;color:var(--muted)}
+.wbrange input,.krange input{width:60px;padding:5px 7px;font:500 13px var(--f-ui);border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg)}
+.wbrange input:focus,.krange input:focus{outline:1.5px solid var(--accent);outline-offset:0}
+.wbrange .tg,.krange .btn{padding:5px 10px;font-size:12px}

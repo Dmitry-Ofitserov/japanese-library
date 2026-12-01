@@ -22,7 +22,7 @@ function renderKanji(keep){
   /* the deck, then kanji from your lines that are not in it, in order of first appearance; a line after #2200 and after the deck */
   const all=S.deck.concat(S.extras), nd=S.deck.length, kbl=kbBlocks(); S.mall=all;
   for(let b=0;b<all.length;b+=400){
-    h+='<div class="msq" data-big="'+Math.min(b/400,Math.floor((nd-1)/400))+'"'+(b>=nd?' data-x="1"':'')+'>';
+    h+='<div class="msq" data-big="'+Math.min(b/400,Math.floor((nd-1)/400))+'"'+(b>=nd?' data-x="1"':'')+'>'+(b<nd?'<button class="msall" data-ksq="'+(b/25)+'" title="Pick all 16 blocks of this square (tap again to clear)">all</button>':'');
     if(b<=KNOTCH && KNOTCH<b+400) h+='<b class="mline" style="top:'+(Math.floor((KNOTCH-b)/100)*25)+'%"></b>';
     if(S.extras.length && b<=nd && nd<b+400 && nd>b) h+='<b class="mline" style="top:'+(Math.floor((nd-b)/100)*25)+'%"></b>';
     for(let k=b;k<Math.min(b+400,all.length);k+=25){

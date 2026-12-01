@@ -93,6 +93,13 @@ view.addEventListener('click',e=>{
   if(e.target.closest('[data-krev]')){ kStart(); return; }
   const kh=e.target.closest('[data-khard]'); if(kh && !kh.disabled){ wbStart(kh.dataset.khard==='b'?'hb':'hf',{kind:'K',sel:[...S.kpick]}); return; }
   if(e.target.closest('[data-kdue]')){ S.kpick=new Set(kbBlocks().filter(k=>k.isDue).map(k=>k.b)); saveKpick(); paintKpick(); return; }
+  const kt=e.target.closest('[data-ktoday]'); if(kt && !kt.disabled){ S.kpick=new Set(kbBlocks().filter(k=>k.isDue||(k.lc&&SD(k.lc)===today())).map(k=>k.b)); saveKpick(); paintKpick(); return; }
+  const kr=e.target.closest('[data-krange]'); if(kr){ const A=$('#kRa'), B=$('#kRb'), a=A&&+A.value||0, b=B&&+B.value||0;
+    if(a&&b){ const nb=Math.ceil((S.deck||[]).length/KBS), lo=Math.max(1,Math.min(a,b)), hi=Math.min(nb,Math.max(a,b));
+      if(lo<=hi){ const idx=[]; for(let i=lo-1;i<hi;i++) idx.push(i); if(kr.dataset.krange==='add') idx.forEach(i=>S.kpick.add(i)); else idx.forEach(i=>S.kpick.delete(i)); saveKpick(); paintKpick(); } }
+    return; }
+  const ksq=e.target.closest('[data-ksq]'); if(ksq){ const b0=+ksq.dataset.ksq, nb=Math.ceil((S.deck||[]).length/KBS), idx=[]; for(let i=b0;i<Math.min(b0+16,nb);i++) idx.push(i);
+    const all=idx.length && idx.every(i=>S.kpick.has(i)); if(all) idx.forEach(i=>S.kpick.delete(i)); else idx.forEach(i=>S.kpick.add(i)); saveKpick(); paintKpick(); return; }
   if(e.target.closest('[data-kclr]')){ S.kpick.clear(); saveKpick(); paintKpick(); return; }
   const kc = e.target.closest('.kcell, .kchip'); if(kc){ showKanji(kc.dataset.k); if(kc.classList.contains('kcell')) kMarkCell(kc.dataset.k); return; }
   const wch = e.target.closest('.wchip'); if(wch){ openWord(wch.dataset.w); return; }
