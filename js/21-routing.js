@@ -98,6 +98,7 @@ view.addEventListener('click',e=>{
     if(a&&b){ const nb=Math.ceil((S.deck||[]).length/KBS), lo=Math.max(1,Math.min(a,b)), hi=Math.min(nb,Math.max(a,b));
       if(lo<=hi){ const idx=[]; for(let i=lo-1;i<hi;i++) idx.push(i); if(kr.dataset.krange==='add') idx.forEach(i=>S.kpick.add(i)); else idx.forEach(i=>S.kpick.delete(i)); saveKpick(); paintKpick(); } }
     return; }
+  const kbh=e.target.closest('[data-kb]'); if(kbh){ const b2=+kbh.dataset.kb; if(S.kpick.has(b2)) S.kpick.delete(b2); else S.kpick.add(b2); saveKpick(); paintKpick(); return; }
   const ksq=e.target.closest('[data-ksq]'); if(ksq){ const b0=+ksq.dataset.ksq, nb=Math.ceil((S.deck||[]).length/KBS), idx=[]; for(let i=b0;i<Math.min(b0+16,nb);i++) idx.push(i);
     const all=idx.length && idx.every(i=>S.kpick.has(i)); if(all) idx.forEach(i=>S.kpick.delete(i)); else idx.forEach(i=>S.kpick.add(i)); saveKpick(); paintKpick(); return; }
   if(e.target.closest('[data-kclr]')){ S.kpick.clear(); saveKpick(); paintKpick(); return; }

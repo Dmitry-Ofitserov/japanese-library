@@ -48,7 +48,7 @@ function renderKanji(keep){
   for(let b=0;b<S.deck.length;b+=step){
     const ch=S.deck.slice(b,b+step);
     h+='<section class="big" id="big-'+(b/step)+'"><div class="bigcap">#'+ch[0].frame+' – #'+ch[ch.length-1].frame+'</div><div class="bw"><div class="bgrid'+(half?' half':'')+'">';
-    for(let k=0;k<ch.length;k+=25){ const bi=(b+k)/25, kb=kbl[bi]; h+='<div class="blk'+(S.kpick.has(bi)?' sel':'')+(kb&&kb.isDue?' kbdue':'')+'" data-b="'+bi+'" title="'+escA(kb?(kb.fresh?'Block '+(bi+1)+' · new':'Block '+(bi+1)+(kb.isDue?' · due':' · next review in '+(kb.due-today())+'d')+' · reviewed '+kb.cnt+'×'):'')+'">'+ch.slice(k,k+25).map(cell).join('')+'</div>'; }
+    for(let k=0;k<ch.length;k+=25){ const bi=(b+k)/25, kb=kbl[bi]; h+='<div class="blk'+(kb&&!kb.act?' wbi':'')+(kb&&kb.isDue?' wbd':'')+(kb&&kb.fresh?' wbn':'')+(S.kpick.has(bi)?' sel':'')+'" data-b="'+bi+'" title="'+escA(kb?(kb.fresh?'Block '+(bi+1)+' · new':'Block '+(bi+1)+(kb.isDue?' · due':' · next review in '+(kb.due-today())+'d')+' · reviewed '+kb.cnt+'× · tap the bar to pick'):'')+'">'+(kb?wbStrip(kb,S.kpick.has(bi),'data-kb'):'')+'<div class="wbc">'+ch.slice(k,k+25).map(cell).join('')+'</div></div>'; }
     h+='</div></div></section>';
   }
   h+='</div>';

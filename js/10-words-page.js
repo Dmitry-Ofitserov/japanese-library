@@ -1,7 +1,7 @@
 /* ---------- the words page: blocks with a status bar each, and above them one panel for picking blocks, reviewing and listening ---------- */
 const ICO_HPS='<svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 12.5V10a6.5 6.5 0 0 1 13 0v2.5"/><rect x="2.8" y="11.5" width="3.6" height="5.5" rx="1.3"/><rect x="13.6" y="11.5" width="3.6" height="5.5" rx="1.3"/></svg>';
 function wbCls(k){ return !k.act?' wbi':k.isDue?(k.nn?' wbn':' wbd'):''; }
-function wbStrip(k,on){
+function wbStrip(k,on,att){
   const td=today(), lt=S.lxt[k.ch[0].e.word]||0, p=[];
   if(!k.act) p.push('<span class="z">not started</span>');
   else { p.push(k.isDue?(k.nn?'<span class="nw">'+k.nn+' new</span>':'<span class="du">due'+(k.due<td?' +'+(td-k.due)+'d':'')+'</span>'):'<span class="in">in '+(k.due-td)+'d</span>'); if(k.cnt) p.push('<span>×'+k.cnt+'</span>'); }
@@ -9,8 +9,8 @@ function wbStrip(k,on){
   if(k.hj) p.push('<span class="hd">'+k.hj+' hard</span>');
   if(lt>=30) p.push('<span class="ls">'+ICO_HPS+lxHM(lt)+'</span>');
   const rt=(S.rvt[k.ch[0].e.word]||0)/1000; if(rt>=1) p.push('<span class="rt">⏱ '+lxHM(rt)+'</span>');
-  const tip='Block '+(k.b+1)+(k.act?(k.isDue?(k.nn?' · '+k.nn+' new words, review today':' · due'):' · next review in '+(k.due-td)+' days')+(k.cnt?' · reviewed '+k.cnt+'×':''):' · not started')+(k.done&&k.done<k.tot?' · '+k.done+' of '+k.tot+' reviewed this round':'')+(k.hj?' · '+k.hj+' hard':'')+(k.he?' · '+k.he+' hard reading the English':'')+(lt?' · listened '+lxHM(lt):'')+((S.rvt[k.ch[0].e.word]||0)>=1000?' · reviewed for '+lxHM((S.rvt[k.ch[0].e.word]||0)/1000):'')+' · tap to '+(on?'unpick':'pick');
-  return '<button class="wbs" data-lb="'+k.b+'" aria-pressed="'+on+'" title="'+escA(tip)+'"><b>'+(k.b+1)+'</b>'+p.join('')+'</button>';
+  const tip='Block '+(k.b+1)+(k.act?(k.isDue?(k.nn?' · '+k.nn+' new '+(k.kind==='K'?'kanji':'words')+', review today':' · due'):' · next review in '+(k.due-td)+' days')+(k.cnt?' · reviewed '+k.cnt+'×':''):' · not started')+(k.done&&k.done<k.tot?' · '+k.done+' of '+k.tot+' reviewed this round':'')+(k.hj?' · '+k.hj+' hard':'')+(k.he?' · '+k.he+' hard reading the English':'')+(lt?' · listened '+lxHM(lt):'')+((S.rvt[k.ch[0].e.word]||0)>=1000?' · reviewed for '+lxHM((S.rvt[k.ch[0].e.word]||0)/1000):'')+' · tap to '+(on?'unpick':'pick');
+  return '<button class="wbs" '+(att||'data-lb')+'="'+k.b+'" aria-pressed="'+on+'" title="'+escA(tip)+'"><b>'+(k.b+1)+'</b>'+p.join('')+'</button>';
 }
 function lxPanelHTML(){
   const o=S.lxs, it=lxItems(), nb=Math.ceil(it.length/LXBS), bl=wbBlocks();
@@ -183,6 +183,7 @@ function wbMiniTip(e){
   if(e.type==='click'){ if(!c){ mtip.hidden=true; return false; } if(Date.now()-wbQuick<700){ mtip.hidden=true; return true; } return false; }
   if(e.type==='pointermove'){
     if(!e.target.closest('.wmini')){ mtip.hidden=true; return false; }
+    if(!c && e.target.closest('.mc')) return false;   /* kanji map squares: the plain kanji tooltip handles these */
     if(c) wbMiniShow(c);
     return true;
   }

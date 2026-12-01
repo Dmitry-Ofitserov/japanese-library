@@ -25,7 +25,7 @@ function renderStageUI(){
 }
 function paintBar(key){
   const b=bars[key], el=b.el, fill=$('.fill',el), ghost=$('.ghost',el), tot=$('.tot',el), plus=$('.plus',el), v=b.shown, t=b.target;
-  let f,gf,pf,near=false; const pot=$('.pot',el);
+  let f,gf,pf,near=false, hnN=0, tnN=0; const pot=$('.pot',el);
   if(key==='words'){
     const st=stageOf(v), s=STAGES[st], inf=s.hi===Infinity, rel=x=>inf?1:x/s.hi, abs=x=>Math.min(1,x/ABSMAX), A=b.abs||S.wfull, fn=A?abs:rel;
     const pt=Math.max(S.potW||0,t); f=fn(v); gf=(A||stageOf(t)===st)?fn(t):1; pf=(A||stageOf(pt)===st)?fn(pt):1; near=!inf && (v-s.lo)/(s.hi-s.lo)>=0.9;
@@ -33,9 +33,7 @@ function paintBar(key){
     const pn=Math.min(v,S.permKnown||0), en=Math.min(Math.max(0,v-pn),S.easyKnown||0);
     { const pe=$('.permf',el); pe.hidden=!pn; pe.style.width=Math.min(1,Math.max(0,fn(pn)))*100+'%'; pe.title=pn+' permanently learned'; { const pc=$('.pmn',el); pc.hidden=!pn; $('b',pc).textContent=pn; pc.title=pn+' words permanently learned'; } requestAnimationFrame(()=>pe.style.setProperty('--gw',pe.offsetWidth+'px')); }
     { const ee=$('.easyf',el); ee.hidden=!en; ee.style.width=Math.min(1,Math.max(0,fn(pn+en)))*100+'%'; ee.title=en+' easy'; const ec=$('.emn',el); ec.hidden=!en; $('b',ec).textContent=en; ec.title=en+' easy words'; }
-    const hn=Math.min(Math.max(0,v-pn-en),(S.hardKnown||{}).words||0), tn=Math.min(Math.max(0,v-pn-en-hn),(S.dueTom||{}).words||0);
-    { const hd=$('.hardf',el); hd.hidden=!hn; hd.style.width=Math.min(1,Math.max(0,fn(pn+en+hn)))*100+'%'; hd.title=hn+' hard words'; }
-    { const tf=$('.tomf',el); tf.hidden=!tn; tf.style.width=Math.min(1,Math.max(0,fn(pn+en+hn+tn)))*100+'%'; tf.title=tn+' words due tomorrow'; }
+    hnN=Math.min(Math.max(0,v-pn-en),(S.hardKnown||{}).words||0); tnN=Math.min(Math.max(0,v-pn-en-hnN),(S.dueTom||{}).words||0);
     tot.textContent=Math.round(v)+(inf?'':' / '+s.hi);
     $('.ticks',el).hidden=!A;
     if(b.st!==st){
@@ -50,24 +48,24 @@ function paintBar(key){
     const pn=Math.min(v,S.permk.size), en=Math.min(Math.max(0,v-pn),S.easyk.size);
     { const pe=$('.permf',el); pe.hidden=!pn; pe.style.width=Math.min(1,pn/KMAX)*100+'%'; pe.title=pn+' kanji permanently learned'; const pc=$('.pmn',el); pc.hidden=!pn; $('b',pc).textContent=pn; pc.title=pn+' kanji permanently learned'; requestAnimationFrame(()=>pe.style.setProperty('--gw',pe.offsetWidth+'px')); }
     { const ee=$('.easyf',el); ee.hidden=!en; ee.style.width=Math.min(1,(pn+en)/KMAX)*100+'%'; ee.title=en+' easy kanji'; const ec=$('.emn',el); ec.hidden=!en; $('b',ec).textContent=en; ec.title=en+' easy kanji'; }
-    const hn=Math.min(Math.max(0,v-pn-en),(S.hardKnown||{}).kanji||0), tn=Math.min(Math.max(0,v-pn-en-hn),(S.dueTom||{}).kanji||0);
-    { const hd=$('.hardf',el); hd.hidden=!hn; hd.style.width=Math.min(1,(pn+en+hn)/KMAX)*100+'%'; hd.title=hn+' hard kanji'; }
-    { const tf=$('.tomf',el); tf.hidden=!tn; tf.style.width=Math.min(1,(pn+en+hn+tn)/KMAX)*100+'%'; tf.title=tn+' kanji due tomorrow'; }
+    hnN=Math.min(Math.max(0,v-pn-en),(S.hardKnown||{}).kanji||0); tnN=Math.min(Math.max(0,v-pn-en-hnN),(S.dueTom||{}).kanji||0);
   }
   el.classList.toggle('near',near);
   fill.style.width=Math.min(100,Math.max(0,f*100))+'%';
-  /* hatched tail of the fill: learned items that are due for review right now */
-  { const dn=Math.round(Math.min(v,(S.dueItems||{})[key]||0)), clamp=x=>Math.min(1,Math.max(0,x)); let df=0;
-    if(key==='words'){ const st=stageOf(v), s2=STAGES[st], A=b.abs||S.wfull; df = A ? clamp(v/ABSMAX)-clamp((v-dn)/ABSMAX) : (s2.hi===Infinity ? (v?dn/v:0) : clamp(v/s2.hi)-clamp((v-dn)/s2.hi)); }
-    else df=dn/KMAX;
-    /* the due part sits under the fill; the bright fill stops early, so its rounded end is the boundary */
-    const de=$('.due',el); df=Math.min(df,clamp(f)); de.style.left='0'; de.style.width=clamp(f)*100+'%'; de.hidden=!(df>0);
-    fill.style.width=(clamp(f)-df)*100+'%';
-    { const pe=$('.permf',el); if(pe && !pe.hidden) pe.style.width=Math.min(parseFloat(pe.style.width)||0,(clamp(f)-df)*100)+'%'; }
-    { const ee=$('.easyf',el); if(ee && !ee.hidden) ee.style.width=Math.min(parseFloat(ee.style.width)||0,clamp(f)*100)+'%'; }
-    { const hd=$('.hardf',el); if(hd && !hd.hidden) hd.style.width=Math.min(parseFloat(hd.style.width)||0,(clamp(f)-df)*100)+'%'; }
-    { const tf=$('.tomf',el); if(tf && !tf.hidden) tf.style.width=Math.min(parseFloat(tf.style.width)||0,(clamp(f)-df)*100)+'%'; }
+  /* the learned span is carved best to worst: the bright fill, then due tomorrow, hard, due now (gold and silver sit on the fill's left end) */
+  { const dn=Math.round(Math.min(v,(S.dueItems||{})[key]||0)), clamp=x=>Math.min(1,Math.max(0,x)); let df=0, hkF=0, tmF=0;
+    if(key==='words'){ const st=stageOf(v), s2=STAGES[st], A=b.abs||S.wfull, fx=x=>A?Math.min(1,x/ABSMAX):(s2.hi===Infinity?(v?x/v:0):Math.min(1,x/s2.hi));
+      df=clamp(f)-clamp(fx(v-dn)); hkF=clamp(f)-clamp(fx(v-hnN)); tmF=clamp(f)-clamp(fx(v-tnN)); }
+    else { df=dn/KMAX; hkF=hnN/KMAX; tmF=tnN/KMAX; }
+    const fT=clamp(f), bad=df+hkF+tmF; if(bad>fT){ const k2=fT/bad; df*=k2; hkF*=k2; tmF*=k2; }
+    const segL=fT-df-hkF-tmF;
+    fill.style.width=segL*100+'%';
+    const tf=$('.tomf',el); tf.hidden=!(tmF>0.001); tf.style.left=segL*100+'%'; tf.style.width=tmF*100+'%'; tf.title=tnN+' '+(key==='words'?'words':'kanji')+' due tomorrow';
+    const hd=$('.hardf',el); hd.hidden=!(hkF>0.001); hd.style.left=(segL+tmF)*100+'%'; hd.style.width=hkF*100+'%'; hd.title=hnN+' hard '+(key==='words'?'words':'kanji');
+    const de=$('.due',el); de.hidden=!(df>0); de.style.left=(segL+tmF+hkF)*100+'%'; de.style.width=df*100+'%';
     de.title=dn+' '+(key==='words'?'words':'kanji')+' due for review';
+    { const pe=$('.permf',el); if(pe && !pe.hidden) pe.style.width=Math.min(parseFloat(pe.style.width)||0,segL*100)+'%'; }
+    { const ee=$('.easyf',el); if(ee && !ee.hidden) ee.style.width=Math.min(parseFloat(ee.style.width)||0,segL*100)+'%'; }
     const dc=$('.dn:not(.pmn):not(.emn)',el); dc.hidden=!(dn>0); $('b',dc).textContent=dn; dc.title=de.title; }
   ghost.style.width=Math.min(100,Math.max(0,gf*100))+'%'; pot.style.width=Math.min(100,Math.max(0,pf*100))+'%';
   const d=Math.round(t-v); plus.textContent=d>0?'+'+d:'';
