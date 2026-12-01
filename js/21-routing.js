@@ -43,7 +43,7 @@ function miniTip(e){
   const all=S.mall||S.deck, i=+c.dataset.i, k=all[i]; if(!k){ mtip.hidden=true; return; }
   mtip.classList.remove('wbt'); mtip.innerHTML='<span class="mn">'+(k.frame?'#'+k.frame:'+'+(i-S.deck.length+1))+'</span><span class="jp" lang="ja">'+esc(k.k)+'</span><span>'+esc(k.kw||'not in your deck')+'</span>'; mtip.hidden=false;
   /* always the same spot: left edge of the strip, just above it (below it when there is no room) */
-  const r=$('.minirow').getBoundingClientRect(), h=mtip.offsetHeight;
+  const r=$('.wmini').getBoundingClientRect(), h=mtip.offsetHeight;
   mtip.style.left=Math.max(6,r.left)+'px';
   mtip.style.top=(r.top-h-8 > 150 ? r.top-h-8 : r.bottom+8)+'px';
 }

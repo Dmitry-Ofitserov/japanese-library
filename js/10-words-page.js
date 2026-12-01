@@ -136,7 +136,8 @@ function wbMiniHTML(items,bl,sel){
         return '<i class="'+(S.permw.has(w)?'p':st.hj?'h':S.easyw.has(w)?'e':(x.g && !st.k)?'g':'l')+'"></i>'; }).join('')+
         '<em>'+(B+1)+'</em>'+(k&&k.cnt?'<b class="wc">&times;'+k.cnt+'</b>':'')+
         (passed!=null?'<i class="wd">'+passed+'/'+iv+'</i>':'')+'</button>'; }
-    h+='</div><div class="wmcap"><b>'+(B0+1)+'–'+last+'</b><button class="wmall" data-msq="'+B0+'" title="Pick all 25 blocks of this square (tap again to clear)">all</button>'+(nd?'<span class="du">'+nd+' due</span>':'')+(nn?'<span class="nw">'+nn+' new</span>':'')+(np?'<span class="pk">'+np+' picked</span>':'')+(nh?'<span class="hd">'+nh+' hard</span>':'')+'</div></div>';
+    h+='</div><div class="wmcap"><b>'+(B0+1)+'–'+last+'</b><button class="wmall" data-msq="'+B0+'" title="Pick all 25 blocks of this square (tap again to clear)">all</button>'+
+      '<span class="wmcn"><span class="du'+(nd?'':' off')+'" title="'+nd+' blocks due">'+nd+'</span><span class="nw'+(nn?'':' off')+'" title="'+nn+' with new words">'+nn+'</span><span class="pk'+(np?'':' off')+'" title="'+np+' picked">'+np+'</span><span class="hd'+(nh?'':' off')+'" title="'+nh+' hard">'+nh+'</span></span></div></div>';
   }
   return h+'</div>';
 }
@@ -204,7 +205,8 @@ document.addEventListener('click',e=>{
   S.lxsel = S.lxsel.includes(B) ? S.lxsel.filter(x=>x!==B) : S.lxsel.concat(B).sort((x,y)=>x-y); lxSelSave(); LX.doneMsg=''; wbPaintSel(); renderLxPanel(); });
 
 function wbPaintSel(){ view.querySelectorAll('.wmb[data-mb]').forEach(m=>m.classList.toggle('sel',S.lxsel.includes(+m.dataset.mb)));
-  view.querySelectorAll('.wmw').forEach(w=>{ const n=[...w.querySelectorAll('.wmb.sel')].length, c=w.querySelector('.wmcap'); if(!c) return; let pk=c.querySelector('.pk'); if(!n){ if(pk) pk.remove(); } else { if(!pk){ pk=document.createElement('span'); pk.className='pk'; const hd=c.querySelector('.hd'); c.insertBefore(pk,hd); } pk.textContent=n+' picked'; }
+  view.querySelectorAll('.wmw').forEach(w=>{ const n=[...w.querySelectorAll('.wmb.sel')].length, c=w.querySelector('.wmcap'); if(!c) return;
+    const pk=c.querySelector('.pk'); if(pk){ pk.textContent=n; pk.classList.toggle('off',!n); }
     const ab=c.querySelector('[data-msq]'); if(ab){ const tot=Math.min(25,wbBlocks().length-+ab.dataset.msq); ab.textContent=(tot>0 && n>=tot)?'clear':'all'; } });
   const sel=new Set(S.lxsel); view.querySelectorAll('.wblk[data-blk]').forEach(b=>{ const on=sel.has(+b.dataset.blk); b.classList.toggle('sel',on); const s=b.querySelector('.wbs'); if(s) s.setAttribute('aria-pressed',String(on)); }); }
 function lxSet(k,v){ const o=S.lxs, num=(x,a,b)=>{ x=parseFloat(x); return isFinite(x)?Math.min(b,Math.max(a,x)):null; };

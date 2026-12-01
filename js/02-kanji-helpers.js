@@ -50,7 +50,9 @@ function paintKpick(){
   view.querySelectorAll('.msq .mb[data-b]').forEach(m=>m.classList.toggle('sel',S.kpick.has(+m.dataset.b)));
   view.querySelectorAll('.blk[data-b]').forEach(m=>m.classList.toggle('sel',S.kpick.has(+m.dataset.b)));
   const nbk=Math.ceil((S.deck||[]).length/KBS);
-  view.querySelectorAll('.msall[data-ksq]').forEach(ab=>{ const b0=+ab.dataset.ksq, tot=Math.min(16,nbk-b0); let c=0; for(let i=b0;i<b0+16;i++) if(S.kpick.has(i)) c++; ab.textContent=(tot>0 && c>=tot)?'clear':'all'; });
+  view.querySelectorAll('.msq').forEach(sq=>{ const n=sq.querySelectorAll('.mb.sel').length, c=sq.parentElement.querySelector('.wmcap'); if(!c) return;
+    const pk=c.querySelector('.pk'); if(pk){ pk.textContent=n; pk.classList.toggle('off',!n); }
+    const ab=c.querySelector('[data-ksq]'); if(ab){ const b0=+ab.dataset.ksq, tot=Math.min(16,nbk-b0); let sel=0; for(let i=b0;i<b0+16;i++) if(S.kpick.has(i)) sel++; ab.textContent=(tot>0 && sel>=tot)?'clear':'all'; } });
   const bar=$('#kpbar'); if(bar) bar.outerHTML=kPickBarHTML();
 }
 /* review the picked blocks: every kanji of every block in one random order */

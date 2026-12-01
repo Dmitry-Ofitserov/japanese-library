@@ -18,11 +18,11 @@ function renderKanji(keep){
   };
   const st=S.kstats;
   let h='<div class="klegend"><span><i class="sw l"></i>Learned '+st.l+'</span><span><i class="sw p"></i>Not learned, in your lines '+st.p+'</span><span><i class="sw"></i>Not learned '+(st.t-st.l-st.p)+'</span><span>Total '+st.t+'</span></div>';
-  h+='<div class="minirow" aria-label="All kanji at a glance">';
+  h+='<div class="wmini" aria-label="All kanji at a glance">';
   /* the deck, then kanji from your lines that are not in it, in order of first appearance; a line after #2200 and after the deck */
-  const all=S.deck.concat(S.extras), nd=S.deck.length, kbl=kbBlocks(); S.mall=all;
+  const all=S.deck.concat(S.extras), nd=S.deck.length, kbl=kbBlocks(), nbk=Math.ceil(nd/KBS); S.mall=all;
   for(let b=0;b<all.length;b+=400){
-    h+='<div class="msq" data-big="'+Math.min(b/400,Math.floor((nd-1)/400))+'"'+(b>=nd?' data-x="1"':'')+'>'+(b<nd?'<button class="msall" data-ksq="'+(b/25)+'" title="Pick all 16 blocks of this square (tap again to clear)">all</button>':'');
+    h+='<div class="wmw"><div class="msq" data-big="'+Math.min(b/400,Math.floor((nd-1)/400))+'"'+(b>=nd?' data-x="1"':'')+'>';
     if(b<=KNOTCH && KNOTCH<b+400) h+='<b class="mline" style="top:'+(Math.floor((KNOTCH-b)/100)*25)+'%"></b>';
     if(S.extras.length && b<=nd && nd<b+400 && nd>b) h+='<b class="mline" style="top:'+(Math.floor((nd-b)/100)*25)+'%"></b>';
     for(let k=b;k<Math.min(b+400,all.length);k+=25){
@@ -32,6 +32,12 @@ function renderKanji(keep){
         const kk=kcls(e); h+='<i class="mc '+kk.cls+(dim?' dim':'')+'"'+(kk.sty?' style="background:'+kcolor(e).c+'"':'')+' data-i="'+(k+j)+'"></i>';
       });
       h+='</div>';
+    }
+    h+='</div>';
+    if(b<nd){ const B0=b/25, last=Math.min(B0+16,nbk); let ndue=0,nnew=0,npick=0,nhard=0;
+      for(let k=B0;k<last;k++){ const kb=kbl[k]; if(kb){ if(kb.isDue) ndue++; if(kb.fresh) nnew++; nhard+=kb.hj||0; } if(S.kpick.has(k)) npick++; }
+      h+='<div class="wmcap"><b>'+(B0+1)+'–'+last+'</b><button class="wmall" data-ksq="'+B0+'" title="Pick all 16 blocks of this square (tap again to clear)">all</button>'+
+        '<span class="wmcn"><span class="du'+(ndue?'':' off')+'" title="'+ndue+' blocks due">'+ndue+'</span><span class="nw'+(nnew?'':' off')+'" title="'+nnew+' new">'+nnew+'</span><span class="pk'+(npick?'':' off')+'" title="'+npick+' picked">'+npick+'</span><span class="hd'+(nhard?'':' off')+'" title="'+nhard+' hard">'+nhard+'</span></span></div>';
     }
     h+='</div>';
   }

@@ -276,17 +276,24 @@ rt{font-size:.45em;font-weight:400;color:var(--muted)}
 
 .pb.tween .due{transition:left .7s cubic-bezier(.3,.7,.2,1),width .7s cubic-bezier(.3,.7,.2,1)}
 .fill::after{content:"";position:absolute;left:5px;right:5px;top:2px;height:2px;border-radius:999px;background:rgba(255,255,255,.4)}
-#pb-kanji .fill::after{display:none}
 .fill::before{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.55) 50%,transparent 70%);background-size:220% 100%;opacity:0;animation:sweep 2.6s linear infinite}
 .pb.tween .fill,.pb.tween .ghost,.pb.tween .pot{transition:width .7s cubic-bezier(.3,.7,.2,1)}
+.pb.tween .hardf,.pb.tween .tomf{transition:width .7s cubic-bezier(.3,.7,.2,1)}
+/* hard words: a red glossy band, same polish as the gold and silver ones */
+.hardf{position:absolute;left:0;top:0;bottom:0;display:block;width:0;border-radius:999px;z-index:3;overflow:hidden;pointer-events:auto;
+  background:linear-gradient(180deg,#ffd9d9 0%,#ffb0b0 18%,#ef5350 38%,#c62a2a 62%,#921c1c 80%,#e05555 100%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.7),inset 0 -1px 0 rgba(70,0,0,.45),0 0 6px rgba(230,90,90,.5)}
+.hardf::before{content:"";position:absolute;left:4px;right:4px;top:1px;height:35%;border-radius:999px;background:linear-gradient(180deg,rgba(255,255,255,.85),rgba(255,255,255,0))}
+/* coming due tomorrow: the stage colour, a bit darker */
+.tomf{position:absolute;left:0;top:0;bottom:0;display:block;width:0;border-radius:999px;z-index:2;overflow:hidden;pointer-events:auto;
+  background:color-mix(in srgb,var(--pc) 72%,#000)}
+.tomf::before{content:"";position:absolute;left:4px;right:4px;top:1px;height:35%;border-radius:999px;background:linear-gradient(180deg,rgba(255,255,255,.45),rgba(255,255,255,0))}
 .notch{position:absolute;top:-3px;bottom:-3px;width:2px;margin-left:-1px;background:var(--fg);opacity:.5;border-radius:2px}
 .notch.k b{position:absolute;top:100%;left:50%;transform:translateX(-50%);font:700 9px var(--f-mono);margin-top:1px;color:var(--muted)}
 .notch.hit{background:#f5b301;opacity:1}
 .notch.hit b{color:#c98a00}
 .ticks i{position:absolute;top:-2px;bottom:-2px;width:2px;margin-left:-1px;background:var(--fg);opacity:.45;border-radius:2px}
 #pb-words .track{cursor:pointer}
-#pb-words[data-stage="2"] .fill,#pb-words[data-stage="3"] .fill{background-image:repeating-linear-gradient(-45deg,rgba(255,255,255,.22) 0 7px,transparent 7px 14px)}
-#pb-words[data-stage="4"] .fill,#pb-words[data-stage="5"] .fill,#pb-words[data-stage="6"] .fill,#pb-words[data-stage="7"] .fill{background-image:repeating-linear-gradient(-45deg,rgba(255,255,255,.2) 0 7px,transparent 7px 14px)}
 #pb-words[data-stage="4"] .fill::before,#pb-words[data-stage="5"] .fill::before,#pb-words[data-stage="6"] .fill::before,#pb-words[data-stage="7"] .fill::before{opacity:1}
 #pb-words[data-stage="5"]{--pc:#1fb86a} #pb-words[data-stage="5"] .fill{background-color:#1fb86a}
 #pb-words[data-stage="6"]{--pc:#8fd400} #pb-words[data-stage="6"] .fill{background-color:#8fd400}
@@ -426,7 +433,7 @@ ruby{ruby-align:center;ruby-position:over}
 .kcell.st-p{background:var(--warn-soft);border-color:var(--warn)}
 .kcell.dim{opacity:.2}
 .kcell:hover{outline:2px solid var(--accent);outline-offset:-1px}
-.minirow{display:grid;grid-template-columns:repeat(8,1fr);gap:4px;margin:10px 0 4px}
+/* kanji squares reuse the words minimap layout (.wmini/.wmw/.wmcap) */
 .msq{display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(4,1fr);gap:2px;aspect-ratio:1;background:var(--surface);border:1px solid var(--line);cursor:pointer;min-width:0}
 .mb{display:grid;grid-template-columns:repeat(5,1fr);grid-template-rows:repeat(5,1fr);min-width:0;min-height:0}
 .mc{display:block;background:var(--line)}
@@ -1105,11 +1112,13 @@ ruby{ruby-align:center;ruby-position:over}
 #mtip.wbt .wgc small{font:400 9.5px/1.25 var(--f-ui);color:var(--muted);max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
 
-/* block picking: per-square select buttons and block-number range inputs */
+/* block picking: per-square select buttons, fixed-width count slots, block-number range inputs */
 .wmall{font:600 10px/1.4 var(--f-ui);padding:1px 8px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--muted);cursor:pointer}
 .wmall:hover{color:var(--fg);border-color:var(--accent)}
-.msall{position:absolute;top:3px;right:3px;z-index:3;font:600 10px/1.4 var(--f-ui);padding:2px 8px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--muted);cursor:pointer}
-.msall:hover{color:var(--fg);border-color:var(--accent)}
+.wmcap .wmcn{display:flex;gap:4px;margin-left:auto}
+.wmcap .wmcn span{flex:none;min-width:2ch;text-align:right;font:600 11px var(--f-mono)}
+.wmcap .wmcn .hd{min-width:3ch}
+.wmcap .wmcn .off{visibility:hidden}
 .wbrange,.krange{display:inline-flex;align-items:center;gap:4px;color:var(--muted)}
 .wbrange input,.krange input{width:60px;padding:5px 7px;font:500 13px var(--f-ui);border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg)}
 .wbrange input:focus,.krange input:focus{outline:1.5px solid var(--accent);outline-offset:0}
