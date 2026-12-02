@@ -69,7 +69,9 @@ function paintBar(key){
     de.title=dn+' '+(key==='words'?'words':'kanji')+' due for review';
     { const pe=$('.permf',el); if(pe && !pe.hidden) pe.style.width=Math.min(parseFloat(pe.style.width)||0,segL*sk)+'%'; }
     { const ee=$('.easyf',el); if(ee && !ee.hidden) ee.style.width=Math.min(parseFloat(ee.style.width)||0,segL*sk)+'%'; }
-    const dc=$('.dn:not(.pmn):not(.emn)',el); dc.hidden=!(dn>0); $('b',dc).textContent=dn; dc.title=de.title;
+    { const hc=$('.hdn',el); hc.hidden=!(hnN>0); $('b',hc).textContent=hnN; hc.title=hnN+' hard '+(key==='words'?'words':'kanji'); }
+    { const tc=$('.tdn',el); tc.hidden=!(tnN>0); $('b',tc).textContent=tnN; tc.title=tnN+' '+(key==='words'?'words':'kanji')+' due tomorrow'; }
+    const dc=$('.dn:not(.pmn):not(.emn):not(.hdn):not(.tdn)',el); dc.hidden=!(dn>0); $('b',dc).textContent=dn; dc.title=de.title;
     /* the goal marker only shows beyond the learned span, never through its segments */
     ghost.style.left=fT*100+'%'; ghost.style.width=Math.max(0,gf-fT)*100+'%'; }
   pot.style.width=Math.min(100,Math.max(0,pf*100))+'%';

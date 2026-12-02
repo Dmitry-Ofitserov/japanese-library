@@ -281,9 +281,12 @@ rt{font-size:.45em;font-weight:400;color:var(--muted)}
 .fill::before{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.55) 50%,transparent 70%);background-size:220% 100%;opacity:0;animation:sweep 2.6s linear infinite}
 .pb.tween .fill,.pb.tween .pot{transition:width .7s cubic-bezier(.3,.7,.2,1)}
 .pb.tween .hardf,.pb.tween .tomf,.pb.tween .due,.pb.tween .ghost{transition:left .7s cubic-bezier(.3,.7,.2,1),width .7s cubic-bezier(.3,.7,.2,1)}
-/* hard words: flat red; coming due tomorrow: the stage colour, a bit darker */
-.hardf{position:absolute;left:0;top:0;bottom:0;display:block;width:0;border-radius:999px;z-index:3;pointer-events:auto;background:#e5484d}
+/* hard words: flat red; coming due tomorrow: the stage colour, a bit darker.
+   Inside .segw the stack paints longest band first: due, hardf, tomf, fill, easyf, permf */
+.hardf{position:absolute;left:0;top:0;bottom:0;display:block;width:0;border-radius:999px;z-index:2;pointer-events:auto;background:#e5484d}
 .tomf{position:absolute;left:0;top:0;bottom:0;display:block;width:0;border-radius:999px;z-index:2;pointer-events:auto;background:color-mix(in srgb,var(--pc) 72%,#000)}
+.hdn i{background:#e5484d}
+.tdn i{background:color-mix(in srgb,var(--pc) 72%,#000)}
 .notch{position:absolute;top:-3px;bottom:-3px;width:2px;margin-left:-1px;background:var(--fg);opacity:.5;border-radius:2px}
 .notch.k b{position:absolute;top:100%;left:50%;transform:translateX(-50%);font:700 9px var(--f-mono);margin-top:1px;color:var(--muted)}
 .notch.hit{background:#f5b301;opacity:1}
