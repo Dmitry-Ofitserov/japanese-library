@@ -26,11 +26,11 @@ function dueItems(){
   /* words due on the progress bar: known words in due blocks (words not learned yet are not part of the bar) */
   wbDueBlocks().forEach(k=>k.ws.forEach(x=>{ if(!x.g || wbKnown(x.e.word)) w.add(x.e.word); }));
   kbDueBlocks().forEach(b=>b.ws.forEach(x=>{ ka.add(x.k.k); if(x.k.st==='l') k.add(x.k.k); }));
-  /* the same for the blocks scheduled for tomorrow: the darker band on the progress bar */
+  /* the same for the blocks scheduled for tomorrow: the darker band on the progress bar (word/kanji sets, partitioned in updateBars) */
   const td=today(), tw=new Set(), tk=new Set();
   wbBlocks().forEach(bk=>{ if(bk.act && bk.due===td+1) bk.ws.forEach(x=>{ if(!x.g || wbKnown(x.e.word)) tw.add(x.e.word); }); });
   kbBlocks().forEach(bk=>{ if(bk.act && bk.due===td+1) bk.ws.forEach(x=>tk.add(x.k.k)); });
-  S.dueTom={words:tw.size,kanji:tk.size};
+  S.dueSetW=w; S.dueSetK=k; S.tomSetW=tw; S.tomSetK=tk;
   S.kdue=ka;
   return {words:w.size,kanji:k.size};
 }

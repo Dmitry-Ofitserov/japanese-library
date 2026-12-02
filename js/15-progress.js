@@ -25,15 +25,15 @@ function renderStageUI(){
 }
 function paintBar(key){
   const b=bars[key], el=b.el, fill=$('.fill',el), ghost=$('.ghost',el), tot=$('.tot',el), plus=$('.plus',el), v=b.shown, t=b.target;
-  let f,gf,pf,near=false, hnN=0, tnN=0; const pot=$('.pot',el);
+  let f,gf,pf,near=false, pnE=0, hnN=0, tnN=0, dnN=0; const pot=$('.pot',el);
   if(key==='words'){
     const st=stageOf(v), s=STAGES[st], inf=s.hi===Infinity, rel=x=>inf?1:x/s.hi, abs=x=>Math.min(1,x/ABSMAX), A=b.abs||S.wfull, fn=A?abs:rel;
     const pt=Math.max(S.potW||0,t); f=fn(v); gf=(A||stageOf(t)===st)?fn(t):1; pf=(A||stageOf(pt)===st)?fn(pt):1; near=!inf && (v-s.lo)/(s.hi-s.lo)>=0.9;
     { const m=$('.pbm',el), on=!A && !inf && s.lo>0; m.hidden=!on; if(on){ m.style.left=(s.lo/s.hi*100)+'%'; m.title=STAGES[st-1].n+' · '+s.lo; } }
-    const pn=Math.min(v,S.permKnown||0), en=Math.min(Math.max(0,v-pn),S.easyKnown||0), fT0=Math.min(1,Math.max(0,f));
-    { const pe=$('.permf',el); pe.hidden=!pn; pe.style.width=(fT0?Math.min(1,Math.max(0,fn(pn)/fT0))*100:0)+'%'; pe.title=pn+' permanently learned'; { const pc=$('.pmn',el); pc.hidden=!pn; $('b',pc).textContent=pn; pc.title=pn+' words permanently learned'; } requestAnimationFrame(()=>pe.style.setProperty('--gw',pe.offsetWidth+'px')); }
-    { const ee=$('.easyf',el); ee.hidden=!en; ee.style.width=(fT0?Math.min(1,Math.max(0,fn(pn+en)/fT0))*100:0)+'%'; ee.title=en+' easy'; const ec=$('.emn',el); ec.hidden=!en; $('b',ec).textContent=en; ec.title=en+' easy words'; }
-    hnN=Math.min(Math.max(0,v-pn-en),(S.hardKnown||{}).words||0); tnN=Math.min(Math.max(0,v-pn-en-hnN),(S.dueTom||{}).words||0);
+    const pn=Math.min(v,S.permKnown||0), en=Math.min(Math.max(0,v-pn),S.easyKnown||0), pw=v>0?100/v:0; pnE=pn+en;
+    { const pe=$('.permf',el); pe.hidden=!pn; pe.style.width=pn*pw+'%'; pe.title=pn+' permanently learned'; { const pc=$('.pmn',el); pc.hidden=!pn; $('b',pc).textContent=pn; pc.title=pn+' words permanently learned'; } requestAnimationFrame(()=>pe.style.setProperty('--gw',pe.offsetWidth+'px')); }
+    { const ee=$('.easyf',el); ee.hidden=!en; ee.style.width=(pn+en)*pw+'%'; ee.title=en+' easy'; const ec=$('.emn',el); ec.hidden=!en; $('b',ec).textContent=en; ec.title=en+' easy words'; }
+    { const P=(S.segN||{}).words||{}; hnN=P.hard||0; tnN=P.tom||0; dnN=P.due||0; }
     tot.textContent=Math.round(v)+(inf?'':' / '+s.hi);
     $('.ticks',el).hidden=!A;
     if(b.st!==st){
@@ -45,33 +45,26 @@ function paintBar(key){
     f=v/KMAX; gf=t/KMAX; pf=Math.max(S.potK||0,t)/KMAX; tot.textContent=Math.round(v)+' / '+KMAX;
     $('.notch',el).classList.toggle('hit',v>=KNOTCH);
     near=(v<KNOTCH&&v>=KNOTCH-90)||(v<KMAX&&v>=KMAX-90);
-    const pn=Math.min(v,S.permk.size), en=Math.min(Math.max(0,v-pn),S.easyk.size), fT0=Math.min(1,Math.max(0,f));
-    { const pe=$('.permf',el); pe.hidden=!pn; pe.style.width=(fT0?Math.min(1,pn/KMAX/fT0)*100:0)+'%'; pe.title=pn+' kanji permanently learned'; const pc=$('.pmn',el); pc.hidden=!pn; $('b',pc).textContent=pn; pc.title=pn+' kanji permanently learned'; requestAnimationFrame(()=>pe.style.setProperty('--gw',pe.offsetWidth+'px')); }
-    { const ee=$('.easyf',el); ee.hidden=!en; ee.style.width=(fT0?Math.min(1,(pn+en)/KMAX/fT0)*100:0)+'%'; ee.title=en+' easy kanji'; const ec=$('.emn',el); ec.hidden=!en; $('b',ec).textContent=en; ec.title=en+' easy kanji'; }
-    hnN=Math.min(Math.max(0,v-pn-en),(S.hardKnown||{}).kanji||0); tnN=Math.min(Math.max(0,v-pn-en-hnN),(S.dueTom||{}).kanji||0);
+    const pn=Math.min(v,S.permk.size), en=Math.min(Math.max(0,v-pn),S.easyk.size), pw=v>0?100/v:0; pnE=pn+en;
+    { const pe=$('.permf',el); pe.hidden=!pn; pe.style.width=pn*pw+'%'; pe.title=pn+' kanji permanently learned'; const pc=$('.pmn',el); pc.hidden=!pn; $('b',pc).textContent=pn; pc.title=pn+' kanji permanently learned'; requestAnimationFrame(()=>pe.style.setProperty('--gw',pe.offsetWidth+'px')); }
+    { const ee=$('.easyf',el); ee.hidden=!en; ee.style.width=(pn+en)*pw+'%'; ee.title=en+' easy kanji'; const ec=$('.emn',el); ec.hidden=!en; $('b',ec).textContent=en; ec.title=en+' easy kanji'; }
+    { const P=(S.segN||{}).kanji||{}; hnN=P.hard||0; tnN=P.tom||0; dnN=P.due||0; }
   }
   el.classList.toggle('near',near);
   fill.style.width=Math.min(100,Math.max(0,f*100))+'%';
-  /* the learned span is carved best to worst: the bright fill, then due tomorrow, hard, due now (gold and silver sit on the fill's left end) */
-  { const dn=Math.round(Math.min(v,(S.dueItems||{})[key]||0)), clamp=x=>Math.min(1,Math.max(0,x)); let df=0, hkF=0, tmF=0;
-    if(key==='words'){ const st=stageOf(v), s2=STAGES[st], A=b.abs||S.wfull, fx=x=>A?Math.min(1,x/ABSMAX):(s2.hi===Infinity?(v?x/v:0):Math.min(1,x/s2.hi));
-      df=clamp(f)-clamp(fx(v-dn)); hkF=clamp(f)-clamp(fx(v-hnN)); tmF=clamp(f)-clamp(fx(v-tnN)); }
-    else { df=dn/KMAX; hkF=hnN/KMAX; tmF=tnN/KMAX; }
-    const fT=clamp(f), bad=df+hkF+tmF; if(bad>fT){ const k2=fT/bad; df*=k2; hkF*=k2; tmF*=k2; }
-    const segL=fT-df-hkF-tmF;
-    /* the segments are stacked overlays inside the clipped pill (.segw, the learned span):
-       each spans from the left, and its rounded right cap is the joint with the next-worse band beneath it */
-    const segw=$('.segw',el), sk=fT>0?100/fT:0; segw.style.width=fT*100+'%';
-    fill.style.width=segL*sk+'%';
-    const tf=$('.tomf',el); tf.hidden=!(tmF>0.001); tf.style.width=(segL+tmF)*sk+'%'; tf.title=tnN+' '+(key==='words'?'words':'kanji')+' due tomorrow';
-    const hd=$('.hardf',el); hd.hidden=!(hkF>0.001); hd.style.width=(segL+tmF+hkF)*sk+'%'; hd.title=hnN+' hard '+(key==='words'?'words':'kanji');
+  /* the learned span is one partition, each word in its worst state, counted once:
+     the bright fill (healthy), then due tomorrow, hard, due now - permanent and easy lie on top of the fill's left end.
+     All band widths are fractions of the learned span (v), so the proportions are exact. */
+  { const P=(S.segN||{})[key]||{rest:0,hard:0,tom:0,due:0}, clamp=x=>Math.min(1,Math.max(0,x)), fT=clamp(f), pw=v>0?100/v:0;
+    const segw=$('.segw',el); segw.style.width=fT*100+'%';
+    fill.style.width=(pnE+P.rest)*pw+'%';
+    const tf=$('.tomf',el); tf.hidden=!(tnN>0); tf.style.width=(pnE+P.rest+tnN)*pw+'%'; tf.title=tnN+' '+(key==='words'?'words':'kanji')+' due tomorrow';
+    const hd=$('.hardf',el); hd.hidden=!(hnN>0); hd.style.width=(pnE+P.rest+tnN+hnN)*pw+'%'; hd.title=hnN+' hard '+(key==='words'?'words':'kanji');
     const de=$('.due',el); de.hidden=!(fT>0.001); de.style.width='100%';
-    de.title=dn+' '+(key==='words'?'words':'kanji')+' due for review';
-    { const pe=$('.permf',el); if(pe && !pe.hidden) pe.style.width=Math.min(parseFloat(pe.style.width)||0,segL*sk)+'%'; }
-    { const ee=$('.easyf',el); if(ee && !ee.hidden) ee.style.width=Math.min(parseFloat(ee.style.width)||0,segL*sk)+'%'; }
+    de.title=dnN+' '+(key==='words'?'words':'kanji')+' due for review';
     { const hc=$('.hdn',el); hc.hidden=!(hnN>0); $('b',hc).textContent=hnN; hc.title=hnN+' hard '+(key==='words'?'words':'kanji'); }
     { const tc=$('.tdn',el); tc.hidden=!(tnN>0); $('b',tc).textContent=tnN; tc.title=tnN+' '+(key==='words'?'words':'kanji')+' due tomorrow'; }
-    const dc=$('.dn:not(.pmn):not(.emn):not(.hdn):not(.tdn)',el); dc.hidden=!(dn>0); $('b',dc).textContent=dn; dc.title=de.title;
+    const dc=$('.dn:not(.pmn):not(.emn):not(.hdn):not(.tdn)',el); dc.hidden=!(dnN>0); $('b',dc).textContent=dnN; dc.title=de.title;
     /* the goal marker only shows beyond the learned span, never through its segments */
     ghost.style.left=fT*100+'%'; ghost.style.width=Math.max(0,gf-fT)*100+'%'; }
   pot.style.width=Math.min(100,Math.max(0,pf*100))+'%';
@@ -103,15 +96,29 @@ function setBar(key,value,animate){
   b.timer=setTimeout(()=>runBar(key),1000);      // 2) hold 1s, then fill while "+N" counts down
 }
 function wbKnownWords(){
-  let n=S.words.length, perm=0, easy=0, hard=0;
-  S.words.forEach(e=>{ const p=S.permw.has(e.word); if(p){ perm++; return; } if(S.easyw.has(e.word)){ easy++; return; } const st=wbSt(e.word); if(st && (st.hj||st.he)) hard++; });
-  if(S._wc) lxItems().forEach(x=>{ if(!x.g) return; const p=S.permw.has(x.e.word); if(p){ perm++; return; } if(!wbKnown(x.e.word)) return; if(S.easyw.has(x.e.word)){ easy++; return; } const st=wbSt(x.e.word); if(st && (st.hj||st.he)) hard++; });
+  let n=S.words.length, perm=0, easy=0; const hard=new Set();
+  S.words.forEach(e=>{ const p=S.permw.has(e.word); if(p){ perm++; return; } if(S.easyw.has(e.word)){ easy++; return; } const st=wbSt(e.word); if(st && (st.hj||st.he)) hard.add(e.word); });
+  if(S._wc) lxItems().forEach(x=>{ if(!x.g) return; const p=S.permw.has(x.e.word); if(p){ perm++; return; } if(!wbKnown(x.e.word)) return; if(S.easyw.has(x.e.word)){ easy++; return; } const st=wbSt(x.e.word); if(st && (st.hj||st.he)) hard.add(x.e.word); });
   return {n,perm,easy,hard}; }
+/* one band per word, its worst state counted once: due now, hard (not already due), due tomorrow (not due, not hard), the rest is the healthy fill */
+function segPart(v2,pn,en,dueS,hardS,tomS,isOff){
+  dueS=dueS||new Set(); hardS=hardS||new Set(); tomS=tomS||new Set();
+  let due=0, hard=0, tom=0;
+  dueS.forEach(x=>{ if(!isOff(x)) due++; });
+  hardS.forEach(x=>{ if(!isOff(x) && !dueS.has(x)) hard++; });
+  tomS.forEach(x=>{ if(!isOff(x) && !dueS.has(x) && !hardS.has(x)) tom++; });
+  const room=l=>Math.max(0,v2-pn-en-l);
+  return {due:Math.min(due,room(0)), hard:Math.min(hard,room(due)), tom:Math.min(tom,room(due+hard)), rest:room(due+hard+tom)};
+}
 function updateBars(){
   const anim = Date.now()-(S.tickAt||0) < 4000;
   computePotential(); S.ev=evTimes(); paintHead(); S.pace={ lines:paceOf(S.ev.lines,7), words:paceOf(S.ev.words,7), kanji:paceOf(S.ev.kanji,7) }; S.paceA={ lines:paceOf(S.ev.lines), words:paceOf(S.ev.words), kanji:paceOf(S.ev.kanji) };
   const kw=wbKnownWords(); S.permKnown=kw.perm; S.easyKnown=kw.easy; S.knownN=kw.n;
-  S.hardKnown={words:kw.hard, kanji:S.deck?S.deck.reduce((a,e)=>{ if(S.permk.has(e.k)||S.easyk.has(e.k)) return a; const st=wbSt('K|'+e.k); return a+(st&&(st.hj||st.he)?1:0); },0):0};
+  const hardK=new Set(); (S.deck||[]).forEach(e=>{ if(S.permk.has(e.k)||S.easyk.has(e.k)) return; const st=wbSt('K|'+e.k); if(st&&(st.hj||st.he)) hardK.add(e.k); });
+  S.segN={
+    words:segPart(kw.n,kw.perm,kw.easy,S.dueSetW,kw.hard,S.tomSetW,x=>S.permw.has(x)||S.easyw.has(x)),
+    kanji:segPart(S.kstats?S.kstats.l:0,S.permk.size,S.easyk.size,S.dueSetK,hardK,S.tomSetK,x=>S.permk.has(x)||S.easyk.has(x))
+  };
   setBar('words',kw.n,anim);
   setBar('kanji',S.kstats?S.kstats.l:0,anim);
   renderStageUI();
