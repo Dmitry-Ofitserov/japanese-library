@@ -59,12 +59,13 @@ function paintBar(key){
     else { df=dn/KMAX; hkF=hnN/KMAX; tmF=tnN/KMAX; }
     const fT=clamp(f), bad=df+hkF+tmF; if(bad>fT){ const k2=fT/bad; df*=k2; hkF*=k2; tmF*=k2; }
     const segL=fT-df-hkF-tmF;
-    /* the segments live inside the clipped pill (.segw, the learned span): positions relative to it */
+    /* the segments are stacked overlays inside the clipped pill (.segw, the learned span):
+       each spans from the left, and its rounded right cap is the joint with the next-worse band beneath it */
     const segw=$('.segw',el), sk=fT>0?100/fT:0; segw.style.width=fT*100+'%';
     fill.style.width=segL*sk+'%';
-    const tf=$('.tomf',el); tf.hidden=!(tmF>0.001); tf.style.left=segL*sk+'%'; tf.style.width=tmF*sk+'%'; tf.title=tnN+' '+(key==='words'?'words':'kanji')+' due tomorrow';
-    const hd=$('.hardf',el); hd.hidden=!(hkF>0.001); hd.style.left=(segL+tmF)*sk+'%'; hd.style.width=hkF*sk+'%'; hd.title=hnN+' hard '+(key==='words'?'words':'kanji');
-    const de=$('.due',el); de.hidden=!(df>0); de.style.left=(segL+tmF+hkF)*sk+'%'; de.style.width=df*sk+'%';
+    const tf=$('.tomf',el); tf.hidden=!(tmF>0.001); tf.style.width=(segL+tmF)*sk+'%'; tf.title=tnN+' '+(key==='words'?'words':'kanji')+' due tomorrow';
+    const hd=$('.hardf',el); hd.hidden=!(hkF>0.001); hd.style.width=(segL+tmF+hkF)*sk+'%'; hd.title=hnN+' hard '+(key==='words'?'words':'kanji');
+    const de=$('.due',el); de.hidden=!(fT>0.001); de.style.width='100%';
     de.title=dn+' '+(key==='words'?'words':'kanji')+' due for review';
     { const pe=$('.permf',el); if(pe && !pe.hidden) pe.style.width=Math.min(parseFloat(pe.style.width)||0,segL*sk)+'%'; }
     { const ee=$('.easyf',el); if(ee && !ee.hidden) ee.style.width=Math.min(parseFloat(ee.style.width)||0,segL*sk)+'%'; }
