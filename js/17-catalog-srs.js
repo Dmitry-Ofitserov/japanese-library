@@ -157,6 +157,8 @@ const blocksOf=kind=>kind==='K'?kbBlocks():wbBlocks();
 function wbBlock(ch,b,td,kind){
   const now=Date.now(), K=kind==='K', all=ch.filter(x=>!permOf(x.e.word));
   const act=all.filter(x=>K || !x.g || wbKnown(x.e.word));
+  /* a block only enters the review rotation once every word of it has been met (a ticked line, or learned through a block review) */
+  const full=K || (!!all.length && act.length===all.length);
   let lc=0; all.forEach(x=>{ const st=wbSt(x.e.word); if(st.lc) lc=Math.max(lc,st.lc); });
   let cnt=Infinity, dd=Infinity, nn=0, ez0=0;
   /* an easy word with no count yet (e.g. one that was permanent) goes along with its block instead of making it new */
@@ -167,7 +169,7 @@ function wbBlock(ch,b,td,kind){
   const done=ws.filter(x=>{ const st=wbSt(x.e.word); return st.p && st.p>lc && st.p>=now-2*DAY; }).length;
   const hj=all.filter(x=>wbSt(x.e.word).hj).length, he=all.filter(x=>wbSt(x.e.word).he).length;
   const fresh=K && !!act.length && dd===Infinity;
-  return {b, ch, all, ws, act:act.length, cnt:act.length?cnt:null, due:act.length&&dd!==Infinity?dd:null, isDue:!!act.length && dd<=td, nn, done, tot:ws.length, hj, he, lc, rn, ne:all.length-ws.length, fresh, kind};
+  return {b, ch, all, ws, act:act.length, full, cnt:full&&act.length?cnt:null, due:full&&act.length&&dd!==Infinity?dd:null, isDue:full && !!act.length && dd<=td, nn:full?nn:0, done, tot:ws.length, hj, he, lc, rn, ne:all.length-ws.length, fresh, kind};
 }
 /* a due block whose words all sit this round out (easy) moves on by itself */
 const WBAUTO=new Set();

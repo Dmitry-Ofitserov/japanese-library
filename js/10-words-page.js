@@ -4,12 +4,14 @@ function wbCls(k){ return !k.act?' wbi':k.isDue?(k.nn?' wbn':' wbd'):''; }
 function wbStrip(k,on,att){
   const td=today(), lt=S.lxt[k.ch[0].e.word]||0, p=[];
   if(!k.act) p.push('<span class="z">not started</span>');
+  else if(!k.full) p.push('<span class="z">'+k.act+'/'+k.all.length+' met</span>');
+  else if(k.due==null) p.push('<span class="nw">new</span>');
   else { p.push(k.isDue?(k.nn?'<span class="nw">'+k.nn+' new</span>':'<span class="du">due'+(k.due<td?' +'+(td-k.due)+'d':'')+'</span>'):'<span class="in">in '+(k.due-td)+'d</span>'); if(k.cnt) p.push('<span>×'+k.cnt+'</span>'); }
   if(k.done && k.done<k.tot) p.push('<span class="pr">'+k.done+'/'+k.tot+'</span>');
   if(k.hj) p.push('<span class="hd">'+k.hj+' hard</span>');
   if(lt>=30) p.push('<span class="ls">'+ICO_HPS+lxHM(lt)+'</span>');
   const rt=(S.rvt[k.ch[0].e.word]||0)/1000; if(rt>=1) p.push('<span class="rt">⏱ '+lxHM(rt)+'</span>');
-  const tip='Block '+(k.b+1)+(k.act?(k.isDue?(k.nn?' · '+k.nn+' new '+(k.kind==='K'?'kanji':'words')+', review today':' · due'):' · next review in '+(k.due-td)+' days')+(k.cnt?' · reviewed '+k.cnt+'×':''):' · not started')+(k.done&&k.done<k.tot?' · '+k.done+' of '+k.tot+' reviewed this round':'')+(k.hj?' · '+k.hj+' hard':'')+(k.he?' · '+k.he+' hard reading the English':'')+(lt?' · listened '+lxHM(lt):'')+((S.rvt[k.ch[0].e.word]||0)>=1000?' · reviewed for '+lxHM((S.rvt[k.ch[0].e.word]||0)/1000):'')+' · tap to '+(on?'unpick':'pick');
+  const tip='Block '+(k.b+1)+(k.act?(k.isDue?(k.nn?' · '+k.nn+' new '+(k.kind==='K'?'kanji':'words')+', review today':' · due'):k.due!=null?' · next review in '+(k.due-td)+' days':(k.full?' · new':' · '+k.act+' of '+k.all.length+' words met, comes due when all are met'))+(k.cnt?' · reviewed '+k.cnt+'×':''):' · not started')+(k.done&&k.done<k.tot?' · '+k.done+' of '+k.tot+' reviewed this round':'')+(k.hj?' · '+k.hj+' hard':'')+(k.he?' · '+k.he+' hard reading the English':'')+(lt?' · listened '+lxHM(lt):'')+((S.rvt[k.ch[0].e.word]||0)>=1000?' · reviewed for '+lxHM((S.rvt[k.ch[0].e.word]||0)/1000):'')+' · tap to '+(on?'unpick':'pick');
   return '<button class="wbs" '+(att||'data-lb')+'="'+k.b+'" aria-pressed="'+on+'" title="'+escA(tip)+'"><b>'+(k.b+1)+'</b>'+p.join('')+'</button>';
 }
 function lxPanelHTML(){
@@ -17,7 +19,7 @@ function lxPanelHTML(){
   S.lxsel=[...new Set((S.lxsel||[]).map(x=>x|0).filter(x=>x>=0&&x<nb))].sort((x,y)=>x-y);
   const W=lxWords(S.lxsel,o), P=lxPauses(o), sel=W.bl, has=sel.length;
   const selT=sel.reduce((t,k)=>t+(S.lxt[it[k*LXBS].e.word]||0),0), due=bl.filter(k=>k.isDue), dueTd=bl.filter(k=>k.isDue||(k.lc&&SD(k.lc)===today()));
-  const pickB=has?sel.map(i=>bl[i]).filter(Boolean):due, rvN=pickB.reduce((a,k)=>a+k.tot,0);
+  const pickB=has?sel.map(i=>bl[i]).filter(Boolean):due, rvN=pickB.reduce((a,k)=>a+(k.full?k.tot:k.act),0);
   const hf=wbHardWords('f',sel).length, hb=wbHardWords('b',sel).length, hl=wbHardWords('',sel).filter(x=>lxHardHit(wbSt(x.e.word),o)).length;
   let h='<div class="lxtot" id="lxTot">'+lxTotHTML()+'</div>';
   if(LX.on){

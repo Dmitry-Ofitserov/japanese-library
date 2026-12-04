@@ -16,8 +16,9 @@ function wKeyOf(x,dir){ const e=x.e||x; if(!e.inst && S.wpend && S.wpend.get(e.w
 /* mode: 'blk' block review · 'hf' hard words, Japanese shown · 'hb' hard words, English shown · 'en' English round of the last block review */
 function wbStart(mode,opt){
   opt=opt||{}; const kind=opt.kind==='K'?'K':'W', bl=blocksOf(kind), sel=(opt.sel||[]).filter(i=>bl[i]); let xs=[], dir='f', blocks=[];
-  /* every word of every block in one random order, so a card never betrays the block next to it */
-  if(mode==='blk' || mode==='enb'){ blocks=sel.length?sel.map(i=>bl[i]):bl.filter(k=>k.isDue); blocks.forEach(k=>{ xs.push(...k.ws.slice()); }); xs=shuffle(xs);
+  /* every word of every block in one random order, so a card never betrays the block next to it.
+     A picked block that is not fully met contributes only its met words */
+  if(mode==='blk' || mode==='enb'){ blocks=sel.length?sel.map(i=>bl[i]):bl.filter(k=>k.isDue); blocks.forEach(k=>{ xs.push(...(k.full?k.ws:k.act)); }); xs=shuffle(xs);
     if(kind==='W' && S.lxs.dir==='ej'){ mode='en'; dir='b'; } }
   else if(mode==='hf'||mode==='hb'){ dir=mode==='hb'?'b':'f'; xs=shuffle(wbHardWords(dir,sel,kind)); }
   else if(mode==='en'){ dir='b'; xs=shuffle((S.wbLast||[]).slice()); }
