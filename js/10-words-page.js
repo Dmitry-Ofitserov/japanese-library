@@ -19,7 +19,7 @@ function lxPanelHTML(){
   S.lxsel=[...new Set((S.lxsel||[]).map(x=>x|0).filter(x=>x>=0&&x<nb))].sort((x,y)=>x-y);
   const W=lxWords(S.lxsel,o), P=lxPauses(o), sel=W.bl, has=sel.length;
   const selT=sel.reduce((t,k)=>t+(S.lxt[it[k*LXBS].e.word]||0),0), due=bl.filter(k=>k.isDue), dueTd=bl.filter(k=>k.isDue||(k.lc&&SD(k.lc)===today()));
-  const pickB=has?sel.map(i=>bl[i]).filter(Boolean):due, rvN=pickB.reduce((a,k)=>a+(k.full?k.tot:k.act),0);
+  const pickB=has?sel.map(i=>bl[i]).filter(Boolean):due, rvN=pickB.reduce((a,k)=>a+k.tot,0);
   const hf=wbHardWords('f',sel).length, hb=wbHardWords('b',sel).length, hl=wbHardWords('',sel).filter(x=>lxHardHit(wbSt(x.e.word),o)).length;
   let h='<div class="lxtot" id="lxTot">'+lxTotHTML()+'</div>';
   if(LX.on){
