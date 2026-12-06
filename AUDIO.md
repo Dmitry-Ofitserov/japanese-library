@@ -27,12 +27,13 @@ every deviation was rejected by ear (loud/hissy, muffled "barrel", cut-off words
    `packs += [jNNNNN.ogg, eNNNNN.ogg]`, `w[word] = [ja_idx, 0.0, ja_dur, en_idx, en_dur]`
    (durations = full file), bump `v`. Script pattern: `scratch/e03_audio_final.py`.
 
-## Verification (run before shipping)
+## Verification (run before shipping — BOTH languages, always)
 
 Re-synthesize ~7 words that already have November recordings and compare against the
 old files: mean volume within ±1.5 dB, peak within ±2.0 dB, duration identical
-(±0.15 s). `scratch/e03_audio_final.py` does this automatically and refuses to ship
-the batch if any word diverges. Then spot-check by ear: `scratch/e03-fetch/ab/ab.html`
+(±0.15 s). **Japanese: `scratch/e03_audio_final.py`** (auto-gates the batch),
+**English: `scratch/e03_en_verify.py`**. Never ship one language without verifying
+the other — both must pass. Then spot-check by ear: `scratch/e03-fetch/ab/ab.html`
 (old vs new pairs, served locally).
 
 ## Delivery gotchas
