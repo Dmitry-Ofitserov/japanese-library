@@ -32,6 +32,16 @@
    "short": "JoJo P1 E02"
   },
   {
+   "id": "jojo-p1-e03",
+   "series": "JoJo's Bizarre Adventure",
+   "seriesId": "jojo",
+   "title": "Part 1 · Episode 3",
+   "kind": "episode",
+   "file": "data/jojo-p1-e03.json",
+   "count": 212,
+   "short": "JoJo P1 E03"
+  },
+  {
    "id": "excel-notebook",
    "series": "My notes",
    "seriesId": "notes",
@@ -58,6 +68,7 @@
   "ミカサ",
   "ジョルノジョバアーナ",
   "鳳凰院凶真",
-  "スピードワゴン"
+  "スピードワゴン",
+  "ゼペリ"
  ]
 }
