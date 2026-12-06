@@ -1,0 +1,48 @@
+# AUDIO — how word recordings are made (the only correct way)
+
+This is the recipe that produced the November 2026 batch and is **machine-verified
+identical** to it (see "Verification"). Do not improvise filters, gain or trimming —
+every deviation was rejected by ear (loud/hissy, muffled "barrel", cut-off words).
+
+## Engines
+
+- Japanese: **VOICEVOX**, voice 青山龍星, style ノーマル. Engine installed via
+  `winget install HiroshibaKazuyuki.VOICEVOX.CPU` (portable package under
+  `%LOCALAPPDATA%\Microsoft\WinGet\Packages\HiroshibaKazuyuki.VOICEVOX.CPU_…\VOICEVOX\vv-engine`).
+  Start: `run.exe --host 127.0.0.1 --port 50021 --no-use_gpu` (`--use_gpu` is a flag, no value).
+- English: **kokoro** python package (`pip install kokoro soundfile`), voice
+  `am_michael`, speed 1.0, model `hexgrad/Kokoro-82M` (cached in HF cache, works offline).
+- ffmpeg: `%LOCALAPPDATA%\Microsoft\WinGet\Links\ffmpeg.exe`.
+
+## The chain (exactly this, nothing else)
+
+1. **JA**: `POST /audio_query?text=<word>&speaker=<id>` → set **only** `speedScale = 0.9`
+   (do NOT touch prePhonemeLength/postPhonemeLength/volumeScale) → `POST /synthesis` → wav.
+2. **EN**: `KPipeline(lang_code="a", repo_id="hexgrad/Kokoro-82M")`, speak the English
+   gloss, **join ALL chunks** (`np.concatenate([c[2] for c in pipe(...)]`) — chunks[0]
+   alone truncates longer phrases.
+3. **Encode both**: `ffmpeg -i wav -c:a libopus -b:a 24k -ac 1 -ar 48000 -application voip out.ogg`.
+   No volume, no trim, no highpass, no gate, no denoiser, no lowpass. 24k voip — not 32k audio.
+4. **Wire**: append the ja+en pair to `data/audio/index.json`:
+   `packs += [jNNNNN.ogg, eNNNNN.ogg]`, `w[word] = [ja_idx, 0.0, ja_dur, en_idx, en_dur]`
+   (durations = full file), bump `v`. Script pattern: `scratch/e03_audio_final.py`.
+
+## Verification (run before shipping)
+
+Re-synthesize ~7 words that already have November recordings and compare against the
+old files: mean volume within ±1.5 dB, peak within ±2.0 dB, duration identical
+(±0.15 s). `scratch/e03_audio_final.py` does this automatically and refuses to ship
+the batch if any word diverges. Then spot-check by ear: `scratch/e03-fetch/ab/ab.html`
+(old vs new pairs, served locally).
+
+## Delivery gotchas
+
+- The app fetches `audio/index.json` with `cache:'no-cache'` (since 2026-12-06) —
+  before that, GitHub Pages' 10-minute cache made every update invisible and caused
+  the "still broken" loop. Never remove that flag.
+- Pack cache keys carry a fingerprint of the index entries (`?fp=`), so bumping `v`
+  makes devices re-download changed packs automatically.
+- The ~0.7 s pause between the Japanese word and its English meaning in listening
+  drills is the app's designed recall pause — not an audio defect.
+- Subprocess calls that pass Japanese filenames/words must decode ffmpeg output as
+  utf-8 with errors='replace' (Windows cp1252 crashes otherwise).
