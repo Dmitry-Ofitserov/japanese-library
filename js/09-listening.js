@@ -119,7 +119,7 @@ const LXA={idx:null,ip:null,bufs:new Map(),load:new Map()};
 const lxRec = () => S.lxs.eng==='rec' || !synth;
 function lxCtx(){ if(!LX.ac) LX.ac=new (window.AudioContext||window.webkitAudioContext)(); return LX.ac; }
 const lxTO = (p,ms,what) => Promise.race([p,new Promise((_,rej)=>setTimeout(()=>rej(new Error(what+' timed out')),ms))]);
-function lxaIndex(){ if(!LXA.ip) LXA.ip=lxTO(fetch(AUDIO_BASE+'index.json'),20000,'index').then(r=>{ if(!r.ok) throw new Error('index HTTP '+r.status); return r.json(); }).then(j=>{ LXA.idx=j; return j; }).catch(e=>{ LXA.ip=null; LXA.err='list of recordings: '+(e&&e.message||e); return null; }); return LXA.ip; }
+function lxaIndex(){ if(!LXA.ip) LXA.ip=lxTO(fetch(AUDIO_BASE+'index.json',{cache:'no-cache'}),20000,'index').then(r=>{ if(!r.ok) throw new Error('index HTTP '+r.status); return r.json(); }).then(j=>{ LXA.idx=j; return j; }).catch(e=>{ LXA.ip=null; LXA.err='list of recordings: '+(e&&e.message||e); return null; }); return LXA.ip; }
 /* decode with the playing context; if that fails or hangs (some app viewers), decode offline and play the result */
 function lxDecode(ab){
   const go=c=>new Promise((res,rej)=>{ try{ const r=c.decodeAudioData(ab.slice(0),res,e=>rej(new Error('decode: '+(e&&e.message||'bad audio')))); if(r&&r.then) r.then(res,rej); }catch(e){ rej(e); } });
