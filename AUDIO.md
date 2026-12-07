@@ -22,7 +22,13 @@ every deviation was rejected by ear (loud/hissy, muffled "barrel", cut-off words
    gloss, **join ALL chunks** (`np.concatenate([c[2] for c in pipe(...)]`) — chunks[0]
    alone truncates longer phrases.
 3. **Encode both**: `ffmpeg -i wav -c:a libopus -b:a 24k -ac 1 -ar 48000 -application voip out.ogg`.
-   No volume, no trim, no highpass, no gate, no denoiser, no lowpass. 24k voip — not 32k audio.
+   No volume, no gate, no denoiser, no lowpass. 24k voip — not 32k audio.
+4. **Tighten (mandatory)**: the original packs are sliced to pure speech — ZERO lead and
+   trail silence. Raw TTS output carries 0.15–0.6 s of built-in silence which makes new
+   words lag behind the old ones in listening drills (this was the E3 "longer pauses"
+   bug). Slice every clip: `silenceremove` at -45 dB keeping ~40 ms head / ~60 ms tail,
+   plus 10 ms in / 20 ms out fades (bare cuts click). Update the durations in the index
+   afterwards. Script: `scratch/e03_tighten.py`.
 4. **Wire**: append the ja+en pair to `data/audio/index.json`:
    `packs += [jNNNNN.ogg, eNNNNN.ogg]`, `w[word] = [ja_idx, 0.0, ja_dur, en_idx, en_dur]`
    (durations = full file), bump `v`. Script pattern: `scratch/e03_audio_final.py`.
