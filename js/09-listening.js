@@ -131,7 +131,7 @@ function lxaFp(name){ const I=LXA.idx; if(!I) return '0'; const src=[], pi=I.pac
   if(pi>=0){ for(const w in I.w){ const x=I.w[w]; if(x[0]===pi) src.push(w+':'+x.slice(1,5).join(',')); } }
   else if(fi>=0){ for(const w in I.f){ const x=I.f[w]; if(x[0]===fi) src.push(w+':'+x.slice(1).join(',')); } }
   else if(I.cue){ for(const k in I.cue) src.push(k+':'+I.cue[k].join(',')); }
-  src.sort(); const s=src.join('|'); let hh=2166136261; for(let i=0;i<s.length;i++){ hh^=s.charCodeAt(i); hh=Math.imul(hh,16777619); }
+  src.push('v'+(I.v||0)); src.sort(); const s=src.join('|'); let hh=2166136261; for(let i=0;i<s.length;i++){ hh^=s.charCodeAt(i); hh=Math.imul(hh,16777619); }
   return (hh>>>0).toString(36)+'.'+src.length; }
 const lxaKey=name=>new URL(AUDIO_BASE+name+'?fp='+lxaFp(name),location.href).href;
 async function lxaCached(name){ try{ await lxaIndex(); const c=await lxTO(lxaCacheOpen(),3000,'cache'); if(!c) return null; const r=await c.match(lxaKey(name)); return r?await r.arrayBuffer():null; }catch(e){ return null; } }
