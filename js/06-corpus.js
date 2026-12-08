@@ -30,7 +30,7 @@ function ensureCorpus(){
 /* dictionary-form words: each note headword maps to the words it contains (data/lemmas.json) */
 async function loadLemmas(){
   if(S.lem) return;
-  try{ const r=await fetch('data/lemmas.json'); if(!r.ok) throw 0; S.lem=await r.json(); }catch(e){ S.lem={heads:{},words:{}}; }
+  try{ const r=await fetch('data/lemmas.json',{cache:'no-cache'}); if(!r.ok) throw 0; S.lem=await r.json(); }catch(e){ S.lem={heads:{},words:{}}; }
   try{ const r=await fetch('data/forms.json'); if(!r.ok) throw 0; S.wforms=(await r.json()).forms||{}; }catch(e){ S.wforms={}; }
 }
 const WCACHE=new Map(); let WCV=-1;
