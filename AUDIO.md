@@ -59,3 +59,7 @@ the other — both must pass. Then spot-check by ear: `scratch/e03-fetch/ab/ab.h
   drills is the app's designed recall pause — not an audio defect.
 - Subprocess calls that pass Japanese filenames/words must decode ffmpeg output as
   utf-8 with errors='replace' (Windows cp1252 crashes otherwise).
+
+## Word addition policy
+
+How to add vocabulary words (spellings, numbers, notes, verification) — see **WORD_RULES.md** in this folder. It is mandatory and supersedes any habit.
