@@ -12,13 +12,16 @@
       <h2 style="margin:0 0 6px">Review-record diagnostics</h2>
       <p style="color:#999;margin:0 0 12px">Live data from this session. Block N = deck positions N×20…+19.</p>
       <label>Block number <input id="rpB" value="49" style="width:70px;background:#222;color:#eee;border:1px solid #444;padding:4px 6px"></label>
+      <label style="margin-left:10px">Review count <input id="rpC" value="5" style="width:50px;background:#222;color:#eee;border:1px solid #444;padding:4px 6px"></label>
       <button id="rpGo" style="margin-left:10px;background:#6b5bd2;color:#fff;border:0;padding:6px 14px;cursor:pointer">Diagnose</button>
+      <button id="rpFixV" style="margin-left:10px;background:#8a4bd2;color:#fff;border:0;padding:6px 14px;cursor:pointer">Set review count</button>
       <button id="rpFixK" style="margin-left:10px;background:#2a6b4f;color:#fff;border:0;padding:6px 14px;cursor:pointer">Set known-flag on words with review history</button>
       <pre id="rpOut" style="white-space:pre-wrap;background:#1d1d1d;padding:12px;margin-top:12px;min-height:200px"></pre>
       <button id="rpClose" style="margin-top:10px;background:#333;color:#eee;border:0;padding:6px 14px;cursor:pointer">Close panel</button>
     </div>`;
     document.body.appendChild(p);
     p.querySelector('#rpGo').onclick=()=>diag(p.querySelector('#rpB').value|0, p.querySelector('#rpOut'));
+    p.querySelector('#rpFixV').onclick=()=>fixV(p.querySelector('#rpB').value|0, Math.max(1,p.querySelector('#rpC').value|0), p.querySelector('#rpOut'));
     p.querySelector('#rpFixK').onclick=()=>fixK(p.querySelector('#rpOut'));
     p.querySelector('#rpClose').onclick=()=>p.remove();
     diag(49, p.querySelector('#rpOut'));
@@ -49,9 +52,19 @@
     out.innerHTML=html;
     out.dataset.nohist=nohist.join(',');
   }
-  function fixK(out){
-    const d=deck(); let n=0;
-    d.forEach(e=>{ const st=S.wb.get(e.word); if(st && (st.v>0||st.lc) && !st.k){ st.k=1; st.u=Date.now(); wbSave(e.word, st); n++; } });
-    out.textContent='known-flag set on '+n+' words with review history. Reload the app tab to see the effect.';
+  function fixV(bn, c, out){
+    const d=deck(), a=bn*20, chunk=d.slice(a,a+20);
+    if(!chunk.length){ out.textContent='block '+bn+' is empty (deck has '+d.length+' words)'; return; }
+    const dd=today()+ivb(c), now=Date.now(); let n=0, skip=0;
+    chunk.forEach(e=>{
+      if(permOf(e.word)){ skip++; return; }
+      const st=Object.assign({}, wbSt(e.word));
+      st.v=c; st.d=dd; st.lc=now;
+      wbSave(e.word, st); n++;
+    });
+    if(typeof wbRefresh==='function') wbRefresh();
+    out.textContent='block '+bn+': review count set to '+c+' on '+n+' words'+(skip?' ('+skip+' permanent skipped)':'')
+      +' · block due on study day '+dd+' (tomorrow) · records saved'+(S.db?' to this device and the shared store':' on this device')+'.';
   }
+  function fixK(out){
 })();
