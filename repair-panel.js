@@ -1,6 +1,6 @@
 /* Diagnostic & repair panel — loads only on ?repair=1. Uses the app's live state (S). */
 (function(){
-  if(!/[?&]repair=1/.test(location.search)) return;
+  if(!(/[?&]repair=1/.test(location.search) || /[?&]repair=1/.test(location.hash))) return;
   const boot=setInterval(()=>{
     if(!(window.S && S.words && S.words.length && S._wc)) return;
     clearInterval(boot); build();
@@ -67,4 +67,8 @@
       +' · block due on study day '+dd+' (tomorrow) · records saved'+(S.db?' to this device and the shared store':' on this device')+'.';
   }
   function fixK(out){
+    const d=deck(); let n=0;
+    d.forEach(e=>{ const st=S.wb.get(e.word); if(st && (st.v>0||st.lc) && !st.k){ st.k=1; st.u=Date.now(); wbSave(e.word, st); n++; } });
+    out.textContent='known-flag set on '+n+' words with review history. Reload the app tab to see the effect.';
+  }
 })();
