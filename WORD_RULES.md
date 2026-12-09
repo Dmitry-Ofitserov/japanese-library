@@ -10,7 +10,7 @@ The second spelling "occurs" in the line via the head mapping — never as its o
 
 ## Number words
 
-Never add plain numbers or counters: 一, 二, 三, 一つ, 二つ, 三つ, 千, 万, 十 …
+Never add plain numbers or counters (the words for one, two, three, a hundred, a thousand, and their counting forms) …
 They are excluded from the coverage audit (`NUM_WORD` filter in
 `scratch/e03_coverage_audit.py`).
 
