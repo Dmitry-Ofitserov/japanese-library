@@ -22,16 +22,21 @@ it's a counter — leave it out.
 
 ## The mandatory pipeline (every episode, every batch)
 
-1. **Coverage audit**: `scratch/e03_coverage_audit.py` (adapt episode paths) — every
+1. **Dedupe**: `python tools/word_dedupe.py` (dry run) then `--apply`. Finds kana
+   words that duplicate kanji entries (matched by declared reading, verified by
+   gloss similarity) and collapses them — the kanji entry survives, head wirings
+   remap. Genuine homophones (same reading, different meanings — e.g. the word
+   for person vs the word for thing) are kept as separate entries.
+2. **Coverage audit**: `scratch/e03_coverage_audit.py` (adapt episode paths) — every
    jiten-deck word appearing in a line must be a note in that line or already in the
    library. Result must be **0** (after filters: name fragments, sub-words of covered
    compounds, 1–2-kana grammar debris, number words).
-2. **Spelling-variant scan**: `scratch/e03_variant_scan.py` — must report 0 pairs
-   (pre-existing backlog: 13 pairs from the original corpus, needs store migration,
+3. **Spelling-variant scan**: `scratch/e03_variant_scan.py` — must report 0 pairs
+   (pre-existing backlog: 11 pairs from the original corpus, needs store migration,
    Dmitry's decision — do not add new ones to this list).
-3. **Both languages verified** before any audio push — Japanese AND English gates
+4. **Both languages verified** before any audio push — Japanese AND English gates
    (see AUDIO.md). One language verified is not shipped.
-4. **Audio pipeline**: synth (JA: VOICEVOX speedScale 0.9; EN: kokoro, join ALL
+5. **Audio pipeline**: synth (JA: VOICEVOX speedScale 0.9; EN: kokoro, join ALL
    chunks) → opus 24k voip → **gain-match** (JA peak −1.0 dB, EN peak −4.0 dB, with
    agate — raw TTS is ~6–12 dB quieter than the original packs) → **tighten** (slice
    to speech, zero lead/trail silence, fades on cuts) → durations into the index.
