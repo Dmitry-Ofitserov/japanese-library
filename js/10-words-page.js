@@ -35,8 +35,8 @@ function lxPanelHTML(){
   h+='<div class="lxsum wbsum"><div class="wbsel"><b>'+esc(has?lxSelName(sel):'No blocks picked')+'</b><span>'+(has?W.ws.length+' words'+(W.skip?' · '+W.skip+' permanent or easy skipped':'')+' · listened '+lxHM(selT):'Tap a block’s bar to pick it · '+due.length+' block'+(due.length===1?'':'s')+' due today')+'</span></div>'+
     '<div class="wbacts"><span class="wbal">Direction</span><span class="seg sm" role="group" aria-label="Direction"><button data-lxt="dir" data-v="je" aria-pressed="'+(o.dir!=='ej')+'" title="See or hear the Japanese, recall the English">JP → EN</button><button data-lxt="dir" data-v="ej" aria-pressed="'+(o.dir==='ej')+'" title="See or hear the English, recall the Japanese">EN → JP</button></span>'+(o.dir==='ej'?'<span class="wbnote">extra practice: block counts don’t change</span>':'')+'</div>'+
     '<div class="wbacts"><span class="wbal">Review</span><button class="lxgo" data-wb="blk"'+(rvN?'':' disabled')+' title="'+(has?'Review the picked blocks (all mixed)':'Review every block that is due (all mixed)')+'">'+(has?'Picked':'Due')+' · '+rvN+'</button><button class="lxgo lxsh" data-wb="hf"'+(hf?'':' disabled')+' title="Hard words, Japanese shown">Hard JP→EN · '+hf+'</button><button class="lxgo lxsh" data-wb="hb"'+(hb?'':' disabled')+' title="Hard words, English shown">Hard EN→JP · '+hb+'</button></div>'+
-    '<div class="wbacts"><span class="wbal">Listen</span>'+(LX.on?'':(()=>{ const ok=lxHardOn(o)?hl>0:has, n=lxHardOn(o)?' · '+hl+' hard':'';
-        return '<button class="lxgo" data-lx="start"'+(ok?'':' disabled')+' title="Groups of words, then mixes">'+ICO_LXP+'<span>Start'+n+'</span></button><button class="lxgo lxsh" data-lx="shuf"'+(ok?'':' disabled')+' title="Every word in a random order">'+ICO_SHUF+'<span>Shuffle</span></button>'; })())+
+      '<div class="wbacts"><span class="wbal">Listen</span>'+(LX.on?'':(()=>{ const ok=lxHardOn(o)?hl>0:has, n=lxHardOn(o)?' · '+hl+' hard':'', shN=lxHardOn(o)?hl:W.ws.length;
+        return '<button class="lxgo" data-lx="start"'+(ok?'':' disabled')+' title="Groups of words, then mixes">'+ICO_LXP+'<span>Start'+n+'</span></button><button class="lxgo lxsh" data-lx="shuf"'+(ok?'':' disabled')+' title="Shuffle one round; looping requires 12–20 active words. This selection has '+shN+' active words.">'+ICO_SHUF+'<span>Shuffle</span></button>'; })())+
       '<span class="wbtg">'+
       '<button class="tg" data-lxt="burst" aria-pressed="'+!!o.burst+'" title="After each word, the Japanese again, fast: '+o.f1+' times the first time, '+o.f2+' in later rounds">Bursts</button>'+
       '<button class="tg" data-lxt="hardJ" aria-pressed="'+!!o.hardJ+'" title="Add every word that is hard when you see the Japanese, from the picked blocks or from all blocks if none are picked">Hard JP→EN</button>'+
@@ -48,11 +48,11 @@ function lxPanelHTML(){
   const V=lxVoices();
   h+='<details class="lxset"'+(S.lxOpen?' open':'')+'><summary>Listening settings</summary><div class="lxgrid">'+
     '<div class="cap2">Groups</div>'+
-    lxNum('g1','Words per group',1,20,1)+lxNum('g2','Words per set',1,100,1,'a mix of the whole set after its groups')+
+    lxNum('g1','Words per group',1,20,1)+lxNum('g2','Words per set',1,100,1,'a whole-set shuffle needs 12–20 active words')+
     '<div class="cap2">Each group</div>'+
     lxNum('rep','Each word in a row',0,5,1)+lxNum('ord','Rounds in order',0,5,1)+lxNum('shf','Rounds shuffled',0,5,1)+
     '<div class="cap2">After each set</div>'+
-    lxNum('mix','Shuffled rounds of the set',0,5,1)+
+    lxNum('mix','Shuffled rounds of the set',0,5,1,'successive round positions stay 12–20 words apart')+
     '<label class="lxf lxck"><input type="checkbox" data-lxk="all"'+(o.all?' checked':'')+'><span>A final shuffled round of everything<small>when more than one set is picked</small></span></label>'+
     '<label class="lxf lxck"><input type="checkbox" data-lxk="loop"'+(o.loop?' checked':'')+'><span>Start again when finished<small>with new random orders; each finished run is counted</small></span></label>'+
     '<div class="cap2">Timing</div>'+
@@ -121,13 +121,13 @@ document.addEventListener('click',e=>{
     lxSelSave(); wbPaintSel(); renderLxPanel(); return; }
   const hd=e.target.closest('[data-hard]'); if(hd){ const w=hd.dataset.hw, d=hd.dataset.hard, on=hd.getAttribute('aria-pressed')!=='true'; wbSetHard(w,d,on); wbPaintCell(w); if(S.wcur && !$('#kd').hidden) showWordE(S.wcur.e); return; }
 });
-/* minimap: every 500-word square as 5×5 blocks, each block's 20 words as thin bars; tap a block to jump to it */
+/* minimap: every 400-word square as 5×5 blocks, each block's 16 words as thin bars; tap a block to jump to it */
 function wbMiniHTML(items,bl,sel){
   let h='<div class="wmini" aria-label="All blocks at a glance">';
-  for(let b=0;b<items.length;b+=500){
-    const B0=b/20, ks=bl.slice(B0,B0+25), nd=ks.filter(k=>k.isDue).length, nn=ks.filter(k=>k.isDue&&k.nn).length, np=ks.filter(k=>sel.has(k.b)).length, nh=ks.reduce((a,k)=>a+k.hj,0), last=Math.min(B0+25,Math.ceil(items.length/20));
+  for(let b=0;b<items.length;b+=WORD_SQUARE){
+    const B0=b/WORD_BLOCK, ks=bl.slice(B0,B0+25), nd=ks.filter(k=>k.isDue).length, nn=ks.filter(k=>k.isDue&&k.nn).length, np=ks.filter(k=>sel.has(k.b)).length, nh=ks.reduce((a,k)=>a+k.hj,0), last=Math.min(B0+25,Math.ceil(items.length/WORD_BLOCK));
     h+='<div class="wmw"><div class="wmsq">';
-    for(let B=b/20;B<b/20+25;B++){ const k=bl[B], ch=items.slice(B*20,B*20+20);
+    for(let B=b/WORD_BLOCK;B<b/WORD_BLOCK+25;B++){ const k=bl[B], ch=items.slice(B*WORD_BLOCK,(B+1)*WORD_BLOCK);
       if(!ch.length){ h+='<i class="wmb wme"></i>'; continue; }
       const td=today(), lcD=k&&k.lc?Math.floor((k.lc-36e5)/864e5):null, passed=k&&k.lc?td-lcD:null;
       const iv=k&&k.cnt!=null?Math.max(1,ivb(k.cnt)):0;
@@ -146,7 +146,7 @@ function wbMiniHTML(items,bl,sel){
 let wbHold=0, wbQuick=0;
 function wbMiniShow(c){
   const B=+c.dataset.mb, k=wbBlocks()[B]; if(!k) return;
-  /* the same markup as a block of the words grid — status bar + 2×10 cells — minus the episode label */
+  /* the same markup as a block of the words grid — status bar + 4×4 cells — minus the episode label */
   const cells=k.ch.map(it=>{ const e=it.e, st=wbSt(e.word), pv=it.g && !st.k;
     const n=[...e.word].reduce((a,ch)=>a+(/[\x00-\xff]/.test(ch)?0.6:1),0);
     const cls='wgc'+(S.permw.has(e.word)?' wgperm':S.easyw.has(e.word)?' wceasy':pv?' wgh':'')+(st.hj?' wghj':'')+(st.he?' wghe':'');

@@ -29,7 +29,16 @@ $('#vol').value=S.vol; $('#volv').textContent=Math.round(S.vol*100)+'%';
   b.addEventListener('click',()=>{ S[k]=!S[k]; b.setAttribute('aria-pressed',S[k]); LS.set(k,S[k]); applyFlags(); });
 });
 applyFlags();
-$('#vol').addEventListener('input',e=>{ S.vol=+e.target.value; $('#volv').textContent=Math.round(S.vol*100)+'%'; LS.set('vol',S.vol); });
+function setVolume(value){
+  S.vol=+value;
+  const label=Math.round(S.vol*100)+'%';
+  $('#vol').value=S.vol;
+  $('#volv').textContent=label;
+  const reviewVolume=$('#rgVolume');
+  if(reviewVolume){ reviewVolume.value=S.vol; $('#rgVolumeValue').textContent=label; }
+  LS.set('vol',S.vol);
+}
+$('#vol').addEventListener('input',e=>setVolume(e.target.value));
 document.querySelectorAll('.tab').forEach(t=>t.addEventListener('click',()=>nav(t.dataset.v==='ep'?'ep-'+(S.ep||S.index.groups[0].id):t.dataset.v)));
 $('#epSel').addEventListener('change',e=>nav('ep-'+e.target.value));
 $('#epAdd').addEventListener('click',ceNew);
@@ -53,6 +62,7 @@ document.addEventListener('scroll',()=>{ mtip.hidden=true; },{passive:true});
 $('#kq').addEventListener('input',()=>renderKanji()); $('#kf').addEventListener('change',()=>renderKanji());
 view.addEventListener('toggle',e=>{ const d=e.target; if(d.classList && d.classList.contains('inst') && d.open) fillInst(d,40); },true);
 $('#kd').addEventListener('click',e=>{
+  if(e.target.closest('.jrank,.wgrank')){ e.preventDefault(); e.stopPropagation(); return; }
   if(e.target.closest('.sx')){ closeKanji(); return; }
   const bk=e.target.closest('.bkt'); if(bk){ toggleBucket(bk.dataset.bk); return; }
   const pk=e.target.closest('[data-permk]'); if(pk){ const ch=pk.dataset.permk; setPermK(ch,!S.permk.has(ch)); showKanji(ch,true); return; }
@@ -82,6 +92,7 @@ document.addEventListener('click',e=>{ const d=$('.stg'); if(d && d.open && !d.c
 window.addEventListener('hashchange',()=>{ if(S.index) route(); });
 
 view.addEventListener('click',e=>{
+  if(e.target.closest('.jrank,.wgrank')){ e.preventDefault(); e.stopPropagation(); return; }
   const pb = e.target.closest('.play');
   if(pb){
     if(pb.dataset.w){ speak({text:pb.dataset.w, btn:pb, rate:1}); return; }
@@ -116,7 +127,7 @@ view.addEventListener('click',e=>{
     const art=tk.closest('.line'), gw=art.closest('[data-gid]'), L=gw&&lineOf(gw.dataset.gid,+art.dataset.n);
     const w=L&&tokWord(L,[...art.querySelectorAll('.jp .tk')].indexOf(tk)); if(w){ openWord(w); return; } }
   if(e.target.closest('.nico')) return;
-  const wgc = e.target.closest('.wgc'); if(wgc){ if(wgc.dataset.pw){ openWord(wgc.dataset.pw); return; } showWord(wgc.dataset.ws,+wgc.dataset.wi); return; }
+  const wgc = e.target.closest('.wgc'); if(wgc){ if(wgc.dataset.pwid){ openJitenWord(wgc.dataset.pwid); return; } if(wgc.dataset.pw){ openWord(wgc.dataset.pw); return; } showWord(wgc.dataset.ws,+wgc.dataset.wi); return; }
   const wc = e.target.closest('.wcard'); if(wc){ showWord(wc.dataset.ws,+wc.dataset.wi); return; }
   const im = e.target.closest('.imore'); if(im){ fillInst(im.closest('details'), +im.dataset.n+60); return; }
   if(e.target.id==='wmore'){ S.wShown+=150; renderWords(true); }

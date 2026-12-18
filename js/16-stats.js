@@ -80,7 +80,7 @@ function heat(label,times,cls,unit){
 function renderStats(){
   view.dataset.gid='';
   const ev=S.ev||evTimes(), p=S.pace||{lines:0,words:0,kanji:0}, wv=S.words.length, kv=S.kstats?S.kstats.l:0, now=Date.now();
-  const nL=S.index.groups.reduce((a,g)=>a+getLearned(g.id).size,0), left=S.index.groups.filter(g=>g.kind!=='notebook'&&!S.excl.has(g.id)).reduce((a,g)=>a+(g.count-getLearned(g.id).size),0);
+  const nL=S.index.groups.filter(g=>g.kind!=='vocab').reduce((a,g)=>a+getLearned(g.id).size,0), left=S.index.groups.filter(g=>g.kind!=='notebook'&&g.kind!=='vocab'&&!S.excl.has(g.id)).reduce((a,g)=>a+(g.count-getLearned(g.id).size),0);
   const eta=(rem,rate)=>{ const e=fmtEta(rem,rate); return rem>0&&rate&&e!=='—' ? e+' · '+fmtDate(now+rem/rate*DAY) : e; };
   const st=stageOf(wv), pa=S.paceA||p;
   const pc=(rem,key)=>[pa[key],p[key]].map(r=>'<td>'+(!rem?'✓':(r?r.toFixed(1)+'/day<br><small>'+eta(rem,r)+'</small>':'—'))+'</td>').join('');

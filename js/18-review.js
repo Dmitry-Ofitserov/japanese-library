@@ -19,7 +19,7 @@ const takeOf=(k,n)=>{ const t=S.rv.take[k]; return t==null?n:Math.min(n,Math.max
 function srcKeys(s){
   const keys=[];
   if(s.t==='ep'){
-    const d=S.data.get(s.gid); if(!d) return keys; const set=getLearned(s.gid), ws=new Set(), ks=new Set();
+    const d=S.data.get(s.gid); if(!d || !d.lines) return keys; const set=getLearned(s.gid), ws=new Set(), ks=new Set();
     d.lines.forEach(L=>{ if(!set.has(L.n)) return;
       if(s.k.L) keys.push('L|'+s.gid+':'+L.n+'|r');
       if(s.k.W) L.b.forEach(b=>wordsOf(b).forEach(x=>ws.add(x.word)));
@@ -175,7 +175,7 @@ const rvB=(a,ico,cls,title,kbd)=>'<button class="rvib '+cls+'" data-a="'+a+'" ti
 /* time per word: all time spent ÷ words answered right (a word missed and still coming back adds time, not a word) */
 const RVCAP=10000;
 function rvSpeed(s){
-  const bn=s.b?s.b.items.filter(x=>x.vote==='y'&&!x.perm).length:0;
+  const bn=s.b?s.b.items.filter(x=>x.vote==='y'||x.vote==='e').length:0;
   const n=(s.wd?s.wd.size:0)+bn, per=n?s.act/n:0, last=(s.rec||[]).slice(-50), l50=last.length?last.reduce((a,k)=>a+(s.wd.get(k)||0),0)/last.length:0;
   const left=s.grid?rgLeft(s):Math.max(0,s.q.length-s.i), eta=per*left;
   return {n,per,l50,left,eta};
@@ -185,8 +185,7 @@ function rvStatHTML(s){
   return '<div class="rvstat"><span class="rvtime" title="Time in this session (at most 10 s counted per card view)">⏱ <b>'+lxClock((s.act||0)/1000)+'</b></span>'+
     '<span title="All time spent ÷ '+(s.kind==='K'?'kanji':'words')+' answered right">per '+(s.kind==='K'?'kanji':'word')+' <b>'+(v.n?f(v.per):'–')+'</b></span>'+
     '<span title="Average of the last 50 '+(s.kind==='K'?'kanji':'words')+' answered right">last 50 <b>'+(v.n?f(v.l50):'–')+'</b></span>'+
-    '<span title="Cards left × time per word">left <b>'+(v.n?lxClock(v.eta/1000):'–')+'</b></span>'+
-    '<span><b>'+v.n+'</b> done</span></div>';
+    '<span title="Cards left × time per word">left <b>'+(v.n?lxClock(v.eta/1000):'–')+'</b></span></div>';
 }
 function rvPrevHTML(s){
   const p=s.prev, pv=p&&cardBrief(p.key);

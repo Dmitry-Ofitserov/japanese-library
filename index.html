@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Anime Sentence Library</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700&amp;family=Hanken+Grotesk:wght@400;500;600&amp;family=IBM+Plex+Mono:wght@400;500&amp;display=swap">
-<link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/app.css?v=3">
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
@@ -49,14 +49,14 @@
   </div>
   <div class="row" id="rowWords" hidden>
     <div class="seg" role="group" aria-label="Words, loanwords or names"><button data-wt="words" aria-pressed="true">Words</button><button data-wt="loans" aria-pressed="false">Loanwords</button><button data-wt="names" aria-pressed="false">Names</button></div>
-    <div class="seg" role="group" aria-label="Square size" id="wsqSeg"><button data-wsq="500" aria-pressed="true" title="Five blocks to a row: whole 500-word squares">5 a row</button><button data-wsq="3" aria-pressed="false" title="Three blocks to a row, bigger cards">3 a row</button><button data-wsq="2" aria-pressed="false" title="Two blocks to a row, biggest cards for a phone">2 a row</button><button data-wsq="1000" aria-pressed="false" title="Two 500-word squares side by side on a wide screen">2×500</button></div><div class="seg" role="group" aria-label="Grid width" id="wfwSeg"><button data-fullw="0" title="Grid as wide as the header">Fit</button><button data-fullw="1" title="Grid across the whole window">Full width</button></div>
+    <div class="seg" role="group" aria-label="Square size" id="wsqSeg"><button data-wsq="400" aria-pressed="true" title="Five blocks to a row: whole 400-word squares">5 a row</button><button data-wsq="3" aria-pressed="false" title="Three blocks to a row, bigger cards">3 a row</button><button data-wsq="2" aria-pressed="false" title="Two blocks to a row, biggest cards for a phone">2 a row</button><button data-wsq="1000" aria-pressed="false" title="Two 400-word squares side by side on a wide screen">2×400</button></div><div class="seg" role="group" aria-label="Grid width" id="wfwSeg"><button data-fullw="0" title="Grid as wide as the header">Fit</button><button data-fullw="1" title="Grid across the whole window">Full width</button></div>
     <input type="search" id="wq" placeholder="Search words, readings, meanings" aria-label="Search words">
     <select id="wsort" aria-label="Sort words" hidden><option value="first">Order of appearance</option><option value="kana">Kana A–Z</option><option value="seen">Most used</option></select>
   </div>
   <div class="row" id="rowKanji" hidden>
     <input type="search" id="kq" placeholder="Search kanji, keyword, reading, story" aria-label="Search kanji"><select id="kf" aria-label="Highlight kanji"><option value="all">All kanji</option><option value="l">Learned</option><option value="p">Not learned, in your lines</option><option value="n">Not learned</option></select><div class="seg" role="group" aria-label="Kanji columns" id="kcolSeg"><button data-kcol="0" title="200 kanji across the full width: each 400 square split in two">200</button><button data-kcol="1">400</button><button data-kcol="2">2×400</button><button data-kcol="3">3×400</button><button data-kcol="4">4×400</button></div><div class="seg" role="group" aria-label="Grid width" id="kfwSeg"><button data-fullw="0" title="Grid as wide as the header">Fit</button><button data-fullw="1" title="Grid across the whole window">Full width</button></div>
   </div>
-  <div class="row">
+  <div class="row" id="volumeRow">
     <label class="vol">Volume <input type="range" id="vol" min="0" max="1" step="0.05" aria-label="Volume"> <output id="volv"></output></label>
     <span id="note" hidden></span>
   </div>
@@ -77,9 +77,9 @@
 <script src="js/05-lines.js"></script>
 <script src="js/06-corpus.js?v=2"></script>
 <script src="js/07-kanji-index.js"></script>
-<script src="js/08-words-names.js"></script>
-<script src="js/09-listening.js?v=3"></script>
-<script src="js/10-words-page.js"></script>
+<script src="js/08-words-names.js?v=4"></script>
+<script src="js/09-listening.js?v=4"></script>
+<script src="js/10-words-page.js?v=2"></script>
 <script src="js/11-kanji-map.js"></script>
 <script src="js/12-highlight-options.js"></script>
 <script src="js/13-time.js"></script>
@@ -87,10 +87,10 @@
 <script src="js/15-progress.js"></script>
 <script src="js/16-stats.js"></script>
 <script src="js/17-catalog-srs.js"></script>
-<script src="js/18-review.js"></script>
-<script src="js/19-word-reviews.js"></script>
+<script src="js/18-review.js?v=2"></script>
+<script src="js/19-word-reviews.js?v=2"></script>
 <script src="js/20-custom.js"></script>
-<script src="js/21-routing.js"></script>
+<script src="js/21-routing.js?v=4"></script>
 <script src="js/22-db.js"></script>
 <script src="js/23-main.js?v=2"></script>
 <script src="repair-panel.js?v=2"></script>

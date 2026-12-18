@@ -48,12 +48,13 @@ async function rvSay(w){
   try{ const I=await lxaIndex(), c=I&&lxaClip(w,'ja'); if(c){ await lxaPack(c[0]); if(LX.src){ try{ LX.src.stop(); }catch(e){} } await lxaPlay(c,1); } }catch(e){}
 }
 /* ----- grid review: word and kanji block sessions show 10 cards at a time (5 on a phone), filled top to bottom, left column first.
-   Each card has ✓ and ✗; a vote shows the answer under the card and can be changed until the next batch is shown.
-   ↑ yes / ↓ no vote the next card without a vote; ← / → change the card before it to no / yes; once every card has a vote, ↑ or ↓ shows the next batch.
+   A vote reveals the answer. Left and Right cycle the last answered card between forgot, remembered, easy and permanent.
+   Up and Down vote the next unanswered card or advance when the batch is complete.
    Votes count when the next batch is shown: a ✗ card goes back 11–80 cards ahead.
    Time per word: the gap between one vote and the next (at most 10 s each), summed, ÷ words answered right.
    Voice: only the recordings, sped up to 1.4× (pitch kept), with the silence before each word cut off, prepared before the batch shows. ----- */
 const RG={rate:1.4, bufs:new Map(), src:null, guard:220};
+const RG_VOTES=['n','y','e','p'];
 const rgSize=()=>matchMedia('(max-width:640px)').matches?5:10;
 /* the recording of a word as a ready buffer: sped up, starting at its first sound */
 function rgBuf(w){
@@ -113,56 +114,105 @@ async function rgLoadRest(s){
 /* the next batch of cards, taken off the front of the queue */
 function rgNext(s){
   const size=rgSize(), items=[];
-  while(s.q.length && items.length<size){ const key=s.q.shift(); if(!cardSides(key)) continue; items.push({key,vote:null,first:!s.seen.has(key),ch:0,perm:false}); }
+  while(s.q.length && items.length<size){ const key=s.q.shift(); if(!S.wcat.has(key)) continue; items.push({key,vote:null,first:!s.seen.has(key),clearEasy:false}); }
   if(!items.length){ s.b=null; return false; }
   s.b={items,t0:performance.now(),lastAct:0}; s.nb=(s.nb||0)+1; if(s.tStart==null) s.tStart=s.b.t0;
   rgPrep(items.map(x=>x.key)); s.playFirst=true;
   return true;
 }
 /* the first card still waiting for a vote, or the batch length when every card has one */
-const rgPtr=b=>{ const k=b.items.findIndex(x=>x.vote==null && !x.perm); return k<0?b.items.length:k; };
-function rgCell(it,k){
-  const c=S.wcat.get(it.key), K=c.kind==='K', f=c.dir!=='b', rid=ridOf(c), st=wbSt(rid), hard=f?st.hj:st.he, ez=easyOf(rid), nm=K?'kanji':'word';
-  let front, main, dict='';
-  if(K){ const kk=c.k;
-    front=f?'<div class="rgw rgk" lang="ja">'+esc(kk.k)+'</div>':'<div class="rgw rgm">'+esc(kk.kw||'—')+'</div>';
-    main=f?'<span class="rgmain">'+esc(kk.kw||'—')+'</span>':'<span class="rgmain rgjk" lang="ja">'+esc(kk.k)+'</span>'; }
-  else { const e=c.w, en=lxEn(e), g=e.gloss&&e.gloss!==en?e.gloss:'';
-    front=f?'<div class="rgw" lang="ja" data-a="rg-play" data-k="'+k+'">'+furi(e.word,e.reading)+'</div>':'<div class="rgw rgm">'+esc(en)+'</div>';
-    main=f?'<span class="rgmain">'+esc(en)+'</span>':'<span class="rgmain rgjw" lang="ja" data-a="rg-play" data-k="'+k+'">'+furi(e.word,e.reading)+'</span>';
-    if(f && g) dict='<div class="rgdict">'+esc(g)+'</div>'; }
-  const fl='<span class="rgfl"><button class="rvfl'+(ez?' on':'')+'" data-a="rg-easy" data-k="'+k+'" aria-pressed="'+ez+'" title="'+(ez?'Easy: reviewed every third round · tap to review it every round':'Easy: review it only every third round')+'">'+ICO_EASY+'</button>'+
-      '<button class="rvfl rgpm" data-a="rg-perm" data-k="'+k+'" aria-pressed="false" title="I will never forget this '+nm+': stop reviewing it forever">∞</button></span>';
-  const tag=[hard?'hard':'',it.first?'':'again'].filter(Boolean).join(' · ');
-  return '<div class="rgc" data-k="'+k+'">'+(tag?'<span class="rgtag">'+tag+'</span>':'')+front+
-    '<div class="rga"><div class="rgr">'+main+fl+'</div>'+dict+'</div>'+
-    '<div class="rgbt"><button class="rgb y" data-a="rg-v" data-v="y" data-k="'+k+'" aria-label="Remembered" title="Remembered (↑)">'+RVI.yes+'</button><button class="rgb n" data-a="rg-v" data-v="n" data-k="'+k+'" aria-label="Forgot" title="Forgot (↓)">'+RVI.no+'</button></div></div>';
+const rgPtr=b=>{ const k=b.items.findIndex(x=>x.vote==null); return k<0?b.items.length:k; };
+function rgWordDetails(e, main){
+  const group=meta(e.src.gid);
+  const catalog=group&&S.jitenEntryCatalogs?.get(group.seriesId);
+  const meanings=catalog?.get(e.jitenId)?.meanings || (e.jitenOnly?e.means:[]);
+  const normalize=text=>text.trim().toLowerCase().replace(/[.!?]+$/,'');
+  const used=new Set([normalize(main)]);
+  const alternatives=[...(e.gloss||'').split(/;\s*|\s+\/\s+/),...meanings].filter(text=>{
+    const key=normalize(text);
+    if(!key||used.has(key)) return false;
+    used.add(key);
+    return true;
+  });
+  const usage=S.lem?.usage?.[e.word] || (!e.jitenOnly&&e.means.find(text=>!used.has(normalize(text)))) || '';
+  return {alternatives:alternatives.slice(0,5).join(' · '),usage};
 }
-function rgLeft(s){ return s.q.length+(s.b?s.b.items.filter(x=>x.vote==null&&!x.perm).length:0); }
+function rgCell(it,k){
+  const c=S.wcat.get(it.key), kanji=c.kind==='K', forward=c.dir!=='b';
+  const e=c.w;
+  const japanese=kanji?esc(c.k.k):furi(e.word,e.reading);
+  const english=kanji?c.k.kw||'—':lxEn(e);
+  const st=wbSt(ridOf(c)), hard=forward?st.hj:st.he;
+  const tag=[hard?'hard':'',it.first?'':'again'].filter(Boolean).join(' · ');
+  const detail=kanji?null:rgWordDetails(e,english);
+  const badges=kanji?'<span class="wno">#'+c.k.frame+'</span>':
+    '<span class="wno">'+(e.no?'#'+e.no:'')+'</span>'+wordJitenBadge(e);
+  const button=(vote,label,icon)=>'<button type="button" class="rgb '+vote+'" data-a="rg-v" data-v="'+vote+'" data-k="'+k+'" aria-label="'+label+'" aria-pressed="false" title="'+label+'">'+icon+'</button>';
+
+  return '<div class="rgc" data-k="'+k+'">'+
+    '<div class="rghl rgjp'+(forward?'':' rga')+'" lang="ja"'+(kanji?'':' data-a="rg-play" data-k="'+k+'"')+'><span>'+japanese+'</span></div>'+
+    '<div class="rghl rgen'+(forward?' rga':'')+'"><span>'+esc(english)+'</span></div>'+
+    '<div class="rgmeta rga">'+badges+'</div>'+
+    (tag?'<span class="rgtag">'+tag+'</span>':'')+
+    (detail?.alternatives?'<div class="rgdict rga">'+esc(detail.alternatives)+'</div>':'')+
+    (detail?.usage?'<div class="rgdesc rga">'+esc(detail.usage)+'</div>':'')+
+    '<div class="rgbt">'+button('p','Permanently learned','∞')+button('e','Easy',ICO_EASY)+
+    button('y','Remembered',RVI.yes)+button('n','Forgot',RVI.no)+'</div></div>';
+}
+function rgLeft(s){ return s.q.length+(s.b?s.b.items.filter(x=>x.vote==null).length:0); }
+
+function rgFitHeadings(){
+  view.querySelectorAll('.rghl').forEach(heading=>{
+    const text=heading.firstElementChild;
+    text.style.removeProperty('font-size');
+    const available=heading.getBoundingClientRect().width;
+    if(text.getBoundingClientRect().width<=available) return;
+    let min=0, max=parseFloat(getComputedStyle(heading).fontSize);
+    while(max-min>.125){
+      const size=(min+max)/2;
+      text.style.fontSize=size+'px';
+      if(text.getBoundingClientRect().width<=available) min=size;
+      else max=size;
+    }
+    text.style.fontSize=min+'px';
+  });
+}
+const rgResize=new ResizeObserver(rgFitHeadings);
+if(document.fonts) document.fonts.ready.then(rgFitHeadings);
 function rgRender(){
   const s=S.sess; if(!s) return;
   const top=(n)=>'<div class="rvtop"><span class="rvp">'+n+' left</span>'+rvBar(s)+
     (s.kind==='W'?rvB('rv-voice',S.rvVoice?RVI.vol:RVI.mute,'rvvo'+(S.rvVoice?' on':''),S.rvVoice?'Voice on: the word is read aloud':'Voice off',''):'')+rvB('rv-quit',RVI.end,'rvend','End the session','')+'</div>';
-  if(s.loading){ view.innerHTML='<section class="rvcard rgs">'+top(s.q.length)+rvCnt(s)+'<p class="rvq rgload">Loading the recordings…</p></section>'; return; }
+  const toolbar='<div class="rgtoolbar"><div class="rgstats">'+
+    (s.kind==='W'?'<label class="vol rgvol">Volume <input type="range" id="rgVolume" min="0" max="1" step="0.05" value="'+S.vol+'" aria-label="Review volume"><output id="rgVolumeValue">'+Math.round(S.vol*100)+'%</output></label>':'')+
+    rvStatHTML(s)+'</div>'+rvCnt(s)+'</div>';
+  rgResize.disconnect();
+  if(s.loading){ view.innerHTML='<section class="rvcard rgs">'+toolbar+top(s.q.length)+'<p class="rvq rgload">Loading the recordings…</p></section>'; return; }
   if(!s.b && !rgNext(s)){ finishSession(); return; }
   const b=s.b, n=b.items.length, cols=n>5?2:1, rows=Math.ceil(n/cols);
-  view.innerHTML='<section class="rvcard rgs">'+top(rgLeft(s))+rvCnt(s)+rvStatHTML(s)+
+  view.innerHTML='<section class="rvcard rgs">'+toolbar+top(rgLeft(s))+
     '<div class="rgg" style="--rgc:'+cols+';--rgr:'+rows+'">'+b.items.map(rgCell).join('')+'</div>'+
     '<div class="rgfoot"><button class="btn pri rgnext" data-a="rg-next" disabled>'+RVI.yes.replace('<path d="M5 12.5l4.5 4.5L19 7"/>','<path d="M12 4.5v14M6 13l6 6 6-6"/>')+'<span>'+(s.q.length?'Next '+Math.min(rgSize(),s.q.length):'Finish')+'</span><kbd>↑ / ↓</kbd></button>'+
-      '<span class="rgkeys"><kbd>↑</kbd> yes <kbd>↓</kbd> no <kbd>←</kbd> <kbd>→</kbd> change the one before to no / yes</span></div></section>';
+      '<span class="rgkeys"><kbd>↑</kbd> yes <kbd>↓</kbd> no <kbd>←</kbd> <kbd>→</kbd> change last answer: forgot ↔ remembered ↔ easy ↔ permanent</span></div></section>';
+  view.querySelectorAll('.rghl').forEach(heading=>rgResize.observe(heading));
+  rgFitHeadings();
   rgPaint(true);
   if(s.playFirst){ s.playFirst=false;
-    if(s.kind==='W' && b.items.length){ const it=b.items.find(x=>!x.perm), c=it&&S.wcat.get(it.key); if(c && c.dir!=='b') rgPlay(c.id); }
+    if(s.kind==='W' && b.items.length){ const c=S.wcat.get(b.items[0].key); if(c && c.dir!=='b') rgPlay(c.id); }
     setTimeout(()=>{ if(S.sess===s) rgPrep(s.q.slice(0,rgSize())); },60); }
 }
 /* update the batch in place: votes, the card waiting for a vote, the next button, the counters */
 function rgPaint(first){
   const s=S.sess, b=s&&s.b; if(!b) return; const p=rgPtr(b);
-  view.querySelectorAll('.rgc').forEach(el=>{ const k=+el.dataset.k, it=b.items[k]; if(!it) return; const c=S.wcat.get(it.key), ez=c&&easyOf(ridOf(c));
-    el.classList.toggle('vy',it.vote==='y'&&!it.perm); el.classList.toggle('vn',it.vote==='n'&&!it.perm); el.classList.toggle('cur',k===p); el.classList.toggle('pm',it.perm);
-    el.querySelector('.rgb.y').setAttribute('aria-pressed',it.vote==='y'); el.querySelector('.rgb.n').setAttribute('aria-pressed',it.vote==='n');
-    const eb=el.querySelector('[data-a="rg-easy"]'); if(eb){ eb.classList.toggle('on',!!ez); eb.setAttribute('aria-pressed',!!ez); }
-    const pb=el.querySelector('.rgpm'); if(pb){ pb.classList.toggle('on',it.perm); pb.setAttribute('aria-pressed',it.perm); } });
+  view.querySelectorAll('.rgc').forEach(el=>{
+    const k=+el.dataset.k, it=b.items[k];
+    el.classList.toggle('answered',it.vote!=null);
+    el.classList.toggle('vy',it.vote==='y'||it.vote==='e');
+    el.classList.toggle('vn',it.vote==='n');
+    el.classList.toggle('pm',it.vote==='p');
+    el.classList.toggle('cur',k===p);
+    el.querySelectorAll('[data-v]').forEach(button=>button.setAttribute('aria-pressed',button.dataset.v===it.vote));
+  });
   const nx=view.querySelector('.rgnext'); if(nx) nx.disabled=p<b.items.length;
   const lp=view.querySelector('.rvtop .rvp'); if(lp) lp.textContent=rgLeft(s)+' left';
   if(!first){ const st=view.querySelector('.rvstat'); if(st) st.outerHTML=rvStatHTML(s); }
@@ -174,50 +224,77 @@ function rgShow(el){
   if(r.top<hb+4) scrollBy(0,r.top-hb-8); else if(r.bottom>innerHeight-4) scrollBy(0,Math.min(r.bottom-innerHeight+8,r.top-hb-8));
 }
 function rgVote(k,v){
-  const s=S.sess, b=s&&s.b, it=b&&b.items[k]; if(!it || it.perm) return;
+  const s=S.sess, b=s&&s.b, it=b&&b.items[k];
+  if(!it || !RG_VOTES.includes(v)) return;
+  b.lastVoted=k;
+  if(it.vote===v) return;
+  if(v==='y' && (it.vote==='e'||it.vote==='p')) it.clearEasy=true;
   const now=performance.now(); b.lastAct=now;
   if(it.vote==null){
     const ms=Math.min(RVCAP,Math.max(0,now-(s.tStart==null?b.t0:s.tStart))); s.tStart=now;
     s.act=(s.act||0)+ms; s.tw=s.tw||new Map(); s.tw.set(it.key,(s.tw.get(it.key)||0)+ms);
     const c=S.wcat.get(it.key); if(c) rvTimeAdd(ridOf(c),ms);
-    it.vote=v;
     /* the voice: Japanese shown → the next card's word; English shown → this card's word, now that its answer shows */
-    if(c && c.kind==='W'){ if(c.dir==='b') rgPlay(c.id); else { const nx=b.items.slice(k+1).find(x=>!x.perm); if(nx) rgPlay(rgWordOf(nx.key)); } }
-  } else if(it.vote!==v){ it.vote=v; it.ch++; }
-  else return;
+    if(c && c.kind==='W'){ if(c.dir==='b') rgPlay(c.id); else { const nx=b.items.slice(k+1).find(x=>x.vote==null); if(nx) rgPlay(rgWordOf(nx.key)); } }
+  }
+  it.vote=v;
   rgPaint();
 }
-/* the votes of the batch count: hard flags, block progress, misses back in the pile (partial: the session ends, cards without a vote are left out) */
-function rgCommit(s,partial){
+/* Apply the final choice for each card once the batch closes. */
+function rgCommit(s){
   const b=s.b; if(!b) return; s.b=null;
-  b.items.forEach(it=>{ if(it.perm || it.vote==null) return;
-    const ok=it.vote==='y'; wbApply(s,it.key,ok); if(!ok) requeue(s,it.key,0); rvDone(s,it.key,ok); });
+  const permanent=new Set();
+  for(const item of b.items){
+    if(item.vote!=='p') continue;
+    const card=S.wcat.get(item.key);
+    const id=ridOf(card);
+    if(permanent.has(id)) continue;
+    permanent.add(id);
+    rgCommitPermanent(s,card);
+  }
+  for(const item of b.items){
+    if(item.vote==null||permanent.has(ridOf(S.wcat.get(item.key)))) continue;
+    const ok=item.vote!=='n';
+    const id=ridOf(S.wcat.get(item.key));
+    wbApply(s,item.key,ok);
+    if(item.vote==='e') setEasy(id,true);
+    if(item.vote==='y' && item.clearEasy) setEasy(id,false);
+    if(!ok) requeue(s,item.key,0);
+    rvDone(s,item.key,ok);
+  }
   srsBadge();
 }
 function rgGo(){
   const s=S.sess, b=s&&s.b; if(!b || rgPtr(b)<b.items.length) return;
   if(b.lastAct && performance.now()-b.lastAct<RG.guard) return;
-  rgCommit(s,false);
+  rgCommit(s);
   if(!s.q.length){ finishSession(); return; }
   scrollTo(0,0); renderCard();
 }
-function rgEasy(k){ const s=S.sess, it=s&&s.b&&s.b.items[k]; if(!it) return; const c=S.wcat.get(it.key), w=ridOf(c); setEasy(w,!easyOf(w)); rgPaint(); }
-/* ∞: the card leaves the session (both directions); tapping again puts it back */
-function rgPerm(k){
-  const s=S.sess, it=s&&s.b&&s.b.items[k]; if(!it) return; const c=S.wcat.get(it.key), w=ridOf(c), base=c.kind+'|'+c.id, on=!it.perm;
-  if(on){ ['f','b'].forEach(d=>{ const key=base+'|'+d, i=s.q.indexOf(key); if(i>=0) s.q.splice(i,1);
-      const r=(s.res||new Map()).get(key); if(s.keys&&s.keys.has(key)&&(!r||r==='pend')){ s.keys.delete(key); if(s.res) s.res.delete(key); s.total=Math.max(1,s.total-1); } }); }
-  else if(s.keys && !s.keys.has(it.key)){ s.keys.add(it.key); s.total++; }
-  it.perm=on;
-  if(c.kind==='K') setPermK(c.id,on); else setPerm(c.id,on);
-  if(on && s.wb==='blk') wbCheck(w);
-  const bar=view.querySelector('.rvbar'); if(bar) bar.outerHTML=rvBar(s); const cn=view.querySelector('.rvcnt'); if(cn) cn.outerHTML=rvCnt(s);
-  rgPaint();
+function rgCommitPermanent(s,card){
+  const base=card.kind+'|'+card.id+'|';
+  s.q=s.q.filter(key=>key!==base+'f'&&key!==base+'b');
+  for(const key of [base+'f',base+'b']){
+    const result=s.res?.get(key);
+    if((!result||result==='pend')&&s.keys.delete(key)){
+      s.res?.delete(key);
+      s.total--;
+    }
+  }
+  if(card.kind==='K') setPermK(card.id,true);
+  else setPerm(card.id,true);
+  if(s.wb==='blk') wbCheck(ridOf(card));
 }
 function rgKey(e){
   const s=S.sess, b=s&&s.b; if(!b || s.loading) return; const k=e.key;
   if(k==='ArrowUp'||k==='ArrowDown'){ e.preventDefault(); if(e.repeat) return; const p=rgPtr(b); if(p>=b.items.length) rgGo(); else rgVote(p,k==='ArrowUp'?'y':'n'); }
-  else if(k==='ArrowLeft'||k==='ArrowRight'){ e.preventDefault(); let p=rgPtr(b)-1; while(p>=0 && (b.items[p].perm || b.items[p].vote==null)) p--; if(p>=0) rgVote(p,k==='ArrowRight'?'y':'n'); }
+  else if(k==='ArrowLeft'||k==='ArrowRight'){
+    e.preventDefault();
+    if(e.repeat||b.lastVoted==null) return;
+    const current=RG_VOTES.indexOf(b.items[b.lastVoted].vote);
+    const next=RG_VOTES[current+(k==='ArrowRight'?1:-1)];
+    if(next) rgVote(b.lastVoted,next);
+  }
   else if(k==='Enter'||k===' '){ e.preventDefault(); if(!e.repeat && rgPtr(b)>=b.items.length) rgGo(); }
 }
 function wbTagR(it,first){ const st=wbSt(ridOf(it)), hd=it.dir==='b'?st.he:st.hj;
@@ -241,11 +318,17 @@ function wbHardBtns(e){ const st=wbSt(e.word);
     return '<button class="hdb'+(on?' on':'')+'" data-hard="'+d+'" data-hw="'+escA(e.word)+'" aria-pressed="'+on+'" title="'+(on?'Hard when you see the '+side+' · tap to clear':'Mark as hard when you see the '+side)+'">'+t+' hard</button>'; }).join(''); }
 function wbPaintCell(w){ const st=wbSt(w); view.querySelectorAll('.wgc').forEach(c=>{ if(c.dataset.pw===w || (c.dataset.wi!=null && S.words[+c.dataset.wi] && S.words[+c.dataset.wi].word===w && c.dataset.ws==='w')){ c.classList.toggle('wghj',!!st.hj); c.classList.toggle('wghe',!!st.he); } }); }
 function finishSession(){
-  if(S.sess && S.sess.grid){ if(S.sess.b) rgCommit(S.sess,true); rgStop(); }
+  if(S.sess && S.sess.grid){ if(S.sess.b) rgCommit(S.sess); rgResize.disconnect(); rgStop(); }
   const s=S.sess; S.sess=null; if(S.words && S._wc) updateBars();
   if(s && s.wb){
     const K=s.kind==='K', nm=K?'kanji':'words';
-    if(s.wb==='blk'){ S.wbLast=s.xs.filter(x=>s.seen.has(x.kk?'K|'+x.k.k+'|f':'W|'+x.e.word+'|f')); S.wbLastKind=s.kind; }
+    if(s.wb==='blk'){
+      S.wbLast=s.xs.filter(x=>{
+        const id=x.kk?'K|'+x.k.k:x.e.word;
+        return !permOf(id)&&s.seen.has((x.kk?'':'W|')+id+'|f');
+      });
+      S.wbLastKind=s.kind;
+    }
     const lab=(K?{blk:'Kanji block review',hf:'Hard kanji · 字 → keyword',hb:'Hard kanji · keyword → 字',en:'Keyword → 字 round'}:{blk:'Block review',hf:'Hard words · JP → EN',hb:'Hard words · EN → JP',en:'EN → JP round'})[s.wb], n=(S.wbLast||[]).length;
     view.innerHTML='<section class="rv"><h2>'+lab+' done</h2><p>'+s.seen.size+' of '+s.total+' '+nm+' · '+s.ok+' right on the first try · '+s.bad+' missed, now marked hard'+(s.again?' · '+s.again+' more misses before they stuck':'')+(s.wd&&s.wd.size?' · '+(s.act/1000/s.wd.size).toFixed(2)+' s per '+(K?'kanji':'word'):'')+'.</p><div class="rvgo">'+
       (s.wb==='blk'&&n?'<button class="btn pri" data-a="wb-en">'+(K?'Keyword → 字':'EN → JP')+' round for these '+n+' '+nm+'</button>':'')+'<button class="btn" data-a="wb-back">Back to '+nm+'</button><button class="btn" data-a="rv-back">Review page</button></div></section>';
@@ -297,14 +380,13 @@ view.addEventListener('click',e=>{
   else if(a==='rg-v') rgVote(+t.dataset.k,t.dataset.v);
   else if(a==='rg-next') rgGo();
   else if(a==='rg-play'){ const s=S.sess, it=s&&s.b&&s.b.items[+t.dataset.k]; if(it) rgPlay(rgWordOf(it.key)); }
-  else if(a==='rg-easy') rgEasy(+t.dataset.k);
-  else if(a==='rg-perm') rgPerm(+t.dataset.k);
   else if(a==='rv-yes') answer(true);
   else if(a==='rv-no') answer(false);
   else if(a==='rv-quit') finishSession();
   else if(a==='rv-back') renderReview();
 },true);
 view.addEventListener('input',e=>{
+  if(e.target.id==='rgVolume'){ setVolume(e.target.value); return; }
   if(S.view!=='review' || S.sess) return; const t=e.target;
   if(t.dataset.take){ const k=t.dataset.take, n=+t.max, v=+t.value; S.rv.take[k]=v>=n?null:v; saveRv(); const o=view.querySelector('[data-tv="'+k+'"]'); if(o) o.textContent=v+' / '+n; updateStart(); }
   else if(t.id==='rvMax'){ S.rv.max=Math.max(1,Math.floor(+t.value||1)); saveRv(); updateStart(); }

@@ -4,7 +4,7 @@ function buildKanjiIndex(){
   S.index.groups.forEach(g=>{ const d=S.data.get(g.id); if(d && d.kanji) d.kanji.forEach(k=>deck.set(k[1],{frame:k[0],k:k[1],kw:k[2],on:k[3],kun:k[4],story:k[5]})); });
   S.deck=[...deck.values()].sort((a,b)=>a.frame-b.frame); S.deckMap=deck; kApplyStories();
   const occ=new Map();
-  groupOrder().forEach(g=>{ const d=S.data.get(g.id); d.lines.forEach(L=>{
+  groupOrder().forEach(g=>{ const d=S.data.get(g.id); if(!d || !d.lines) return; d.lines.forEach(L=>{
     const seen=new Set(), nt=nameTokens(L);
     L.tk.forEach((h,i)=>{ if(nt.has(i)) return; for(const ch of surf(h)){ if(KJ.test(ch) && !seen.has(ch)){ seen.add(ch); if(!occ.has(ch)) occ.set(ch,[]); occ.get(ch).push({gid:g.id,n:L.n,id:L.id||L.n}); } } });
   }); });

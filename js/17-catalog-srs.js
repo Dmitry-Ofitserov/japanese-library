@@ -8,9 +8,9 @@ function buildCatalog(){
     [...set].sort((a,b)=>a-b).forEach(n=>{ if(!lineOf(g.id,n) || S.norv.has(g.id+':'+n)) return; const ex=nb.has(g.id);
       cat.set('L|'+g.id+':'+n+'|r',{kind:'L',id:g.id+':'+n,dir:'r',gid:g.id,n,def:{c:ex?2:0,l:ex?T0:(getAt(g.id,n)||T0)}}); }); });
   /* words from the Excel notebook start at 2 (recall at 1); others at 0 from the day they were learned */
-  const exw=new Set(); groupOrder().forEach(g=>{ if(!nb.has(g.id)) return; const d=S.data.get(g.id), set=getLearned(g.id); if(!d) return;
+  const exw=new Set(); groupOrder().forEach(g=>{ if(!nb.has(g.id)) return; const d=S.data.get(g.id), set=getLearned(g.id); if(!d || !d.lines) return;
     d.lines.forEach(L=>{ if(set.has(L.n)) L.b.forEach(b=>wordsOf(b).forEach(x=>exw.add(x.word))); }); });
-  /* words are reviewed by blocks of 20 (see word blocks), not as cards */
+  /* words are reviewed by blocks of 16 (see word blocks), not as cards */
   /* kanji are reviewed by blocks of 25 (see word blocks), not as cards */
   S.cat=cat; S._wbc=S._kbc=null; srsBadge(); paintLineStat();
   if(S.view==='review' && !S.sess && !view.contains(document.activeElement)) renderReview();
@@ -82,7 +82,7 @@ function srsListen(db){
 }
 
 
-/* ---------- word blocks: words are reviewed by blocks of 20 (the blocks of the word grid) ----------
+/* ---------- word blocks: words are reviewed by blocks of 16 (the blocks of the word grid) ----------
    Each word keeps a small record: v = the block count it reached, d = study day its block is due, lc = when its block was last completed,
    p = when it was last reviewed in a block review (progress inside the current round), hj / he = missed on the first try reading the
    Japanese / the English (hard), k = learned through a block review although its line isn't ticked yet.

@@ -1,15 +1,19 @@
 /* ---------- listening: words read aloud, Japanese, a pause to recall, then English ---------- */
-/* a session: the picked blocks of 20 words from the word grid, split into sets (default 20) and groups (default 4).
-   Each group: every word a few times in a row, then the group in order, then shuffled; each set ends with shuffled rounds of the whole set.
+/* a session: the picked blocks of 16 words from the word grid, split into sets (default 16) and groups (default 4).
+   Each group: every word a few times in a row, then the group in order, then shuffled; each pair of groups is shuffled together; each set ends with shuffled rounds of the whole set.
    The thinking pause shrinks from the first pass to the last. */
-const LXD={burst:true,f1:5,f2:2,f3:4,fp:0.8,hardOnly:false,hardJ:false,hardE:false,loop:true,eng:'rec',g1:4,g2:20,rep:3,ord:1,shf:1,mix:2,p0:2,p1:1,gap:0.7,rate:1,cue:'both',dir:'je',perm:true,easy:true,all:false,vj:'',ve:''};
+const LXD={burst:true,f1:5,f2:2,f3:4,fp:0.8,hardOnly:false,hardJ:false,hardE:false,loop:true,eng:'rec',g1:4,g2:WORD_BLOCK,rep:3,ord:1,shf:1,mix:2,p0:2,p1:1,gap:0.7,rate:1,cue:'both',dir:'je',perm:true,easy:true,all:false,vj:'',ve:''};
 S.lxs=Object.assign({},LXD,LS.get('lx.v1',{}));
 if(S.lxs.hardOnly){ S.lxs.hardJ=S.lxs.hardE=true; S.lxs.hardOnly=false; }
+const LXBlockMigration=S.lxs.v3!==1;
 /* once: three normal repeats on the first pass (bursts came in with this) */
 if(S.lxs.v2!==1){ S.lxs.v2=1; S.lxs.rep=Math.max(3,S.lxs.rep|0); LS.set('lx.v1',S.lxs); }
+if(S.lxs.v3!==1){ if(S.lxs.g2===20) S.lxs.g2=WORD_BLOCK; S.lxs.v3=1; LS.set('lx.v1',S.lxs); }
 /* the picked blocks: any set, each tap adds or removes one (older saves held a range) */
 S.lxsel=(()=>{ const v=LS.get('lxsel2.v1',null); if(Array.isArray(v)) return v; const r=LS.get('lxsel.v1',null); if(!Array.isArray(r)) return []; const o=[]; for(let k=Math.min(r[0],r[1]);k<=Math.max(r[0],r[1]);k++) o.push(k); return o; })();
 const lxSelSave = () => LS.set('lxsel2.v1',S.lxsel);
+/* old picked indexes pointed at 20-word blocks, so clear them once rather than silently selecting different words */
+if(LXBlockMigration){ S.lxsel=[]; lxSelSave(); }
 const lxSelName = sel => { const a=sel.map(k=>k+1); if(!a.length) return 'No blocks'; if(a.length===1) return 'Block '+a[0];
   const parts=[]; for(let i=0;i<a.length;){ let j=i; while(j+1<a.length && a[j+1]===a[j]+1) j++; parts.push(j>i?a[i]+'–'+a[j]:''+a[i]); i=j+1; } return 'Blocks '+parts.join(', '); };
 S.lxdone=LS.get('lxdone.v1',{});
@@ -26,7 +30,7 @@ function lxMerge(d){ let v; try{ v=JSON.parse(d.v||'{}'); }catch(e){ return; } l
   mx(S.lxdone,v.done); mx(S.lxmx,v.mx); mx(S.lxhd,v.hd); if(v.rt){ const before=JSON.stringify(S.rvt); mx(S.rvt,v.rt); if(JSON.stringify(S.rvt)!==before) LS.set('rvt.v1',S.rvt); } mx(S.lxlast,v.last); mx(S.lxt,v.t); mx(S.lxday,v.day); if(+v.tot>S.lxtot+.5){ S.lxtot=+v.tot; ch=true; }
   if(ch){ lxStatSave(); if(S.view==='words' && !LX.on && !view.contains(document.activeElement)) renderLxPanel(); else lxPaintTotals(); } }
 const LX={on:false,paused:false,steps:[],i:0,tok:0,wl:null,ac:null,phase:0,label:'',st:0,wake:null,sel:null,t0:0};
-const LXBS=20;
+const LXBS=WORD_BLOCK;
 const ICO_LXP='<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.2v11.6a.6.6 0 0 0 .9.5l9.2-5.8a.6.6 0 0 0 0-1L4.9 1.7a.6.6 0 0 0-.9.5z"/></svg>';
 const ICO_LXPA='<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3.2" y="2.2" width="3.3" height="11.6" rx=".8"/><rect x="9.5" y="2.2" width="3.3" height="11.6" rx=".8"/></svg>';
 const ICO_LXN='<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 2.8v10.4a.6.6 0 0 0 .9.5l7.6-5.2a.6.6 0 0 0 0-1L3.4 2.3a.6.6 0 0 0-.9.5z"/><rect x="11.4" y="2.4" width="2.2" height="11.2" rx=".7"/></svg>';
@@ -58,39 +62,70 @@ function lxShuffle(a,avoid,prev){
     if(b[0]===avoid) continue; if(prev && b.every((x,i)=>x===prev[i])) continue; return b; }
   const r=a.slice(1).concat(a[0]); return r[0]===avoid?r.reverse():r;
 }
+/* Match each word's position in the next round so its recurrence gap is 12–20 word slots, even across a round boundary. */
+function lxSpacingShuffle(a,prev){
+  const n=a.length; if(n<12||n>20) return null;
+  if(!prev||prev.length!==n||prev.some(x=>!a.includes(x))) return lxShuffle(a);
+  const order=Array.from({length:n},(_,i)=>i), targets=Array.from({length:n},(_,i)=>{
+    const lo=Math.max(0,i+12-n), hi=Math.min(n-1,i+20-n), p=[];
+    for(let j=lo;j<=hi;j++) p.push(j);
+    for(let k=p.length-1;k>0;k--){ const j=Math.floor(Math.random()*(k+1)); [p[k],p[j]]=[p[j],p[k]]; }
+    return p;
+  });
+  for(let k=order.length-1;k>0;k--){ const j=Math.floor(Math.random()*(k+1)); [order[k],order[j]]=[order[j],order[k]]; }
+  order.sort((x,y)=>targets[x].length-targets[y].length);
+  const byPos=Array(n).fill(-1);
+  const assign=(i,seen)=>{ for(const p of targets[i]){ if(seen[p]) continue; seen[p]=true; if(byPos[p]<0||assign(byPos[p],seen)){ byPos[p]=i; return true; } } return false; };
+  for(const i of order) if(!assign(i,Array(n).fill(false))) return prev.slice();
+  const next=Array(n); byPos.forEach((i,p)=>{ next[p]=prev[i]; });
+  return next;
+}
 function lxPauses(o){ return [0,1,2,3].map(i=>Math.round((o.p0+(o.p1-o.p0)*i/3)*100)/100); }
 function lxPlan(words,o,hard){
-  const st=[], P=lxPauses(o); let last=null, si=0, gi=-1; st.sets=[];
+  const st=[], P=lxPauses(o); let last=null, si=0, gi=-1; st.sets=[]; st.spacingSkipped=false;
   const W=(x,p,stage,fk)=>{ st.push({t:'w',x,p,stage,si,gi,fk:fk||2}); last=x; };
   const C=(tone,say,label)=>st.push({t:'c',tone,say,label});
   const sets=[]; for(let i=0;i<words.length;i+=o.g2) sets.push(words.slice(i,i+o.g2));
   sets.forEach((full,k)=>{ si=k; const set=full.filter(x=>!x.skip); if(!set.length){ st.sets.push({full,gr:[]}); return; }
     const nm = !hard && o.g2===LXBS ? 'Block '+(full[0].bi+1) : 'Set '+(si+1);
-    /* no undersized group at the end: the leftover words are shared out over the groups before it (17 words → 5, 4, 4, 4) */
-    const ng=Math.max(1,Math.floor(set.length/o.g1)), gr=[]; let at=0;
-    for(let gi=0;gi<ng;gi++){ const sz=Math.floor(set.length/ng)+(gi<set.length%ng?1:0); gr.push(set.slice(at,at+sz)); at+=sz; }
+    /* Keep group membership anchored to the original block positions; skipped easy/permanent words leave holes instead of shifting later words between groups. */
+    const ng=Math.max(1,Math.ceil(full.length/o.g1)), gr=[], groupSizes=[];
+    for(let gi=0;gi<ng;gi++){ const original=full.slice(gi*o.g1,(gi+1)*o.g1); groupSizes.push(original.length); gr.push(original.filter(x=>!x.skip)); }
+    const pairGroups=new Set();
+    if(gr.length===2||gr.length===3) pairGroups.add(1);
+    else if(gr.length>=4){ pairGroups.add(1); pairGroups.add(gr.length-1); }
     st.sets.push({full,gr});
-    gr.forEach((g,k)=>{ gi=k;
-      C(gi===0?'blk':'grp', (gi===0?nm+'. ':'')+'Group '+(gi+1), nm+' · group '+(gi+1)+' of '+gr.length);
+    const firstActive=gr.findIndex(g=>g.length);
+    gr.forEach((g,k)=>{ gi=k; if(!g.length) return;
+      C(gi===firstActive?'blk':'grp', (gi===firstActive?nm+'. ':'')+'Group '+(gi+1), nm+' · group '+(gi+1)+' of '+gr.length);
       /* a word said again straight away: the thinking pause after the first time is halved */
       /* the burst of fast repeats comes after the last normal repeat of a word's first meeting */
       g.forEach(x=>{ for(let k=0;k<o.rep;k++) W(x,k?Math.round(P[0]*50)/100:P[0],'Each word '+o.rep+'×',k===o.rep-1?1:3); });
       for(let k=0;k<o.ord;k++) g.forEach(x=>W(x,P[1],'In order'));
       let prev=g; for(let k=0;k<o.shf;k++){ const s=lxShuffle(g,last,prev); s.forEach(x=>W(x,P[2],'Shuffled')); prev=s; }
+      if(pairGroups.has(k)&&groupSizes[k-1]+groupSizes[k]===8&&gr[k-1].length+g.length>=2){
+        const pair=gr[k-1].concat(g), first=k;
+        C('mix','Groups '+first+'–'+(first+1),nm+' · groups '+first+'–'+(first+1)+' mixed');
+        gi=-1; const at=st.length; lxShuffle(pair,last).forEach(x=>W(x,P[2],'Two groups · shuffled'));
+        for(let j=at;j<st.length;j++){ st[j].pair=true; st[j].pairIndex=k===1?0:1; st[j].pairWords=pair; }
+      }
     });
     gi=-1;
-    if(o.mix>0 && gr.length>1){ C('mix','All '+set.length+' words',nm+' · all '+set.length+' words mixed'); let prev=null; for(let k=0;k<o.mix;k++){ const s=lxShuffle(set,last,prev); s.forEach(x=>W(x,P[3],'Mix · round '+(k+1)+' of '+o.mix)); prev=s; } }
+    if(o.mix>0 && gr.length){
+      if(set.length<12||set.length>20) st.spacingSkipped=true;
+      else { C('mix','All '+set.length+' words',nm+' · all '+set.length+' words mixed'); let prev=null; for(let k=0;k<o.mix;k++){ const s=lxSpacingShuffle(set,prev); if(!s) break; s.forEach(x=>W(x,P[3],'Mix · round '+(k+1)+' of '+o.mix)); prev=s; } }
+    }
   });
-  if(o.all && sets.length>1){ si=-1; const pl=words.filter(x=>!x.skip); C('mix','Everything','All '+pl.length+' words mixed'); lxShuffle(pl,last).forEach(x=>W(x,P[3],'Everything')); }
+  if(o.all && sets.length>1){ si=-1; const pl=words.filter(x=>!x.skip); if(pl.length>=12&&pl.length<=20){ C('mix','Everything','All '+pl.length+' words mixed'); lxSpacingShuffle(pl,null).forEach(x=>W(x,P[3],'Everything')); } else st.spacingSkipped=true; }
   C('end','Done','Done');
   return st;
 }
 function lxPlanShuf(words,o,prev){
-  const pl=words.filter(x=>!x.skip), st=[], prevLast=prev&&prev[prev.length-1];
+  const pl=words.filter(x=>!x.skip), st=[];
   st.sets=[]; for(let i=0;i<words.length;i+=LXBS) st.sets.push({full:words.slice(i,i+LXBS),gr:[]});
-  const ord=lxShuffle(pl,prevLast,prev); st.order=ord;
+  const ord=lxSpacingShuffle(pl,prev)||(prev?[]:lxShuffle(pl)); st.order=ord;
   st.push({t:'c',tone:'mix',say:pl.length<=100&&pl.length>1?'All '+pl.length+' words':'Everything',label:'Shuffle · all '+pl.length+' words'});
-  ord.forEach((x,i)=>st.push({t:'w',x,p:o.p0,stage:'Shuffle · '+(i+1)+' of '+ord.length,si:-1,gi:-1,fk:4}));
+  (ord||[]).forEach((x,i)=>st.push({t:'w',x,p:o.p0,stage:'Shuffle · '+(i+1)+' of '+ord.length,si:-1,gi:-1,fk:4}));
   st.push({t:'c',tone:'end',say:'Done',label:'Done'});
   return st; }
 /* seconds a plan takes, from step i on; speaking speed is learned from how long lines took to say */
@@ -249,7 +284,7 @@ async function lxStart(mode){
   if(mode==='hard'){ mode='full'; S.lxs.hardJ=S.lxs.hardE=true; lxSave(); }
   mode=mode==='shuf'?'shuf':'full'; const hard=lxHardOn(S.lxs);
   const o=S.lxs; let W=lxWords(S.lxsel,o);
-  /* hard words only: from the picked blocks or from every block, in grid order, cut into sets of 20 and groups of 4–5 */
+  /* hard words only: from the picked blocks or from every block, in grid order, cut into sets of 16 and groups of 4 */
   if(hard){ const bl=wbBlocks(), it=lxItems(), pick=S.lxsel.length?S.lxsel.map(i=>bl[i]).filter(Boolean):bl, arr=[];
     pick.forEach(k=>k.ch.forEach(x=>{ if(S.permw.has(x.e.word)) return; if(lxHardHit(wbSt(x.e.word),S.lxs)) arr.push({x,b:k.b}); }));
     const all=arr.map(({x,b},k)=>{ const say=speakWord(x.e); return {w:x.e.word,r:x.e.reading||'',say,en:lxEn(x.e),mo:lxMora(say)||2,g:!!x.g,k,e:x.e,bi:b,bk:it[b*LXBS].e.word,skip:false}; });
@@ -257,6 +292,7 @@ async function lxStart(mode){
     W={ws:all,all,skip:0,a:bls[0]||0,b:bls[bls.length-1]||0,bl:bls,n:it.length};
     if(!all.length){ toast('No hard words '+(S.lxsel.length?'in the picked blocks.':'yet.')); return; } }
   if(!W.ws.length){ toast(W.bl.length?'No words to play in the picked blocks.':'Pick a block first.'); return; }
+  const spacingOnce=mode==='shuf'&&(W.ws.length<12||W.ws.length>20)&&o.loop;
   if(S.cur && synth){ synth.cancel(); endCur(); }
   /* sound has to be switched on inside the tap, before anything is loaded */
   try{ const ac=lxCtx(); ac.resume(); const b=ac.createBuffer(1,1,22050), src=ac.createBufferSource(); src.buffer=b; src.connect(ac.destination); src.start(0); }catch(e){}
@@ -265,8 +301,12 @@ async function lxStart(mode){
     if(!ok && !synth){ toast('Could not load the recordings.'); renderListenIf(); return; }
     LXA.err=''; }
   else if(!synth){ toast('This browser has no voice. Switch to recorded voices in the settings.'); return; }
-  lxHalt(); Object.assign(LX,{on:true,paused:false,mode,hard,words:W.all,steps:mode==='shuf'?lxPlanShuf(W.all,o,null):lxPlan(W.all,o,hard),i:0,phase:0,label:'',sel:W.bl,t0:Date.now(),el:0,runs:0,lt:performance.now(),shownW:null,doneMsg:''});
-  lxWakeLock(true); renderListenIf(); lxGo();
+  const steps=mode==='shuf'?lxPlanShuf(W.all,o,null):lxPlan(W.all,o,hard);
+  lxHalt(); Object.assign(LX,{on:true,paused:false,mode,hard,words:W.all,steps,i:0,phase:0,label:'',sel:W.bl,t0:Date.now(),el:0,runs:0,lt:performance.now(),shownW:null,doneMsg:'',spacingOnce});
+  lxWakeLock(true); renderListenIf();
+  if(mode==='full'&&steps.spacingSkipped) toast('A whole-set shuffle was skipped because its active word count was outside 12–20.');
+  else if(spacingOnce) toast('This shuffle has '+W.ws.length+' active words, so it will play one round and stop. To loop, use 12–20 active words.');
+  lxGo();
 }
 function lxPause(){ if(!LX.on||LX.paused) return; LX.paused=true; lxHalt(); lxWakeLock(false); lxStatSave(true); lxPaint(); }
 function lxResume(){ if(!LX.on) return; if(S.cur){ synth.cancel(); endCur(); } LX.paused=false; lxWakeLock(true); lxPaint(); lxGo(); }
@@ -280,14 +320,19 @@ function lxJump(d){ if(!LX.on) return; lxHalt(); let i=LX.i;
   LX.phase=0; lxPaint(); if(!LX.paused) lxGo(); }
 function lxBlocksOf(ws){ return [...new Set(ws.map(x=>x.bk))]; }
 function lxRunDone(){
+  const activeN=LX.mode==='shuf'?LX.words.filter(x=>!x.skip).length:null;
   const C=LX.hard?S.lxhd:LX.mode==='shuf'?S.lxmx:S.lxdone; lxBlocksOf(LX.words).forEach(k=>{ C[k]=(C[k]||0)+1; }); lxStatSave(true); LX.runs++;
+  if(LX.mode==='shuf'&&S.lxs.loop&&(LX.spacingOnce||activeN<12||activeN>20)){
+    const note='Shuffle loop stopped because '+activeN+' active words cannot keep 12–20 word spacing across rounds.';
+    lxFinish(note); return;
+  }
   if(S.lxs.loop){ const o=S.lxs; LX.steps=LX.mode==='shuf'?lxPlanShuf(LX.words,o,LX.steps.order):lxPlan(LX.words,o,LX.hard); LX.i=0; LX.phase=0; lxGo(); return; }
   lxFinish(); }
-function lxFinish(){
+function lxFinish(note){
   const sel=LX.sel, it=lxItems(); LX.on=false; LX.paused=false; lxWakeLock(false);
   /* the next blocks are picked for next time */
   const len=sel.length, nb=Math.ceil(it.length/LXBS), last=sel[sel.length-1]; if(last+1<nb){ S.lxsel=[]; for(let k=last+1;k<Math.min(nb,last+1+len);k++) S.lxsel.push(k); lxSelSave(); }
-  LX.doneMsg=lxSumMsg('Finished')+' The next block is picked.';
+  LX.doneMsg=lxSumMsg('Finished')+(note?' '+note:'')+' The next block is picked.';
   renderListenIf(); lxPaint(); toast(LX.doneMsg);
 }
 function lxSumMsg(v){ const sel=LX.sel; return v+' '+(LX.mode==='shuf'?'shuffling ':'')+(LX.hard?'the hard words of ':'')+lxSelName(sel).toLowerCase()+' after '+lxClock(LX.el)+(LX.runs?' · '+LX.runs+' full '+(LX.mode==='shuf'?'round':'run')+(LX.runs===1?'':'s'):'')+'.'; }
@@ -318,13 +363,13 @@ function lxPaint(){
     const showA = !!w, showB = !!w && LX.phase>=1;
     $('#lxW').textContent=w?w.w:''; $('#lxR').textContent=w&&w.r&&w.r!==w.w?w.r:''; $('#lxE').textContent=w?w.en:'';
     $('#lxW').classList.toggle('lxh',!(je?showA:showB)); $('#lxR').classList.toggle('lxh',!(je?showA:showB)); $('#lxE').classList.toggle('lxh',!(je?showB:showA));
-    /* the set being played, laid out like a block of the word library: columns of 10, top to bottom, then left to right; the group being repeated and the word being said are marked */
+    /* the set being played, laid out as columns of 10, top to bottom, then left to right; the current group and word are marked */
     let ref=s; if(s && s.t!=='w') for(let k=LX.i+1;k<LX.steps.length;k++) if(LX.steps[k].t==='w'){ ref=LX.steps[k]; break; }
     const box=$('#lxSet');
     if(box && ref && ref.t==='w'){
-      const all=ref.si<0, sts=all?LX.steps.sets:[LX.steps.sets[ref.si]].filter(Boolean), key=all?'all':ref.si;
+      const all=ref.si<0, sts=all?LX.steps.sets:[LX.steps.sets[ref.si]].filter(Boolean), key=all?'all':ref.pair?'pair-'+ref.si+'-'+ref.pairIndex:ref.si;
       if(box.dataset.k!==String(key)){ box.dataset.k=key;
-        const ws=[].concat(...sts.map(t=>{ const gm=new Map(); t.gr.forEach((g,gi)=>g.forEach(x=>gm.set(x,gi))); return t.full.map(x=>[x,gm.has(x)?gm.get(x):-1]); })), cols=Math.ceil(ws.length/10);
+        const ws=ref.pair?ref.pairWords.filter(x=>!x.skip).map(x=>[x,-1]):[].concat(...sts.map(t=>{ const gm=new Map(); t.gr.forEach((g,gi)=>g.forEach(x=>gm.set(x,gi))); return t.full.map(x=>[x,gm.has(x)?gm.get(x):-1]); })), cols=Math.ceil(ws.length/10);
         box.style.setProperty('--cols',cols); box.style.setProperty('--rows',Math.min(10,ws.length));
         box.innerHTML=ws.map(([x,gi])=>'<span class="lxgw'+(x.skip?' lxskip':'')+'" lang="ja" data-k="'+x.k+'" data-g="'+gi+'" style="--len:'+Math.max(3,[...x.w].length)+'"'+(x.skip?' title="Permanently learned · skipped"':'')+'>'+esc(x.w)+'</span>').join(''); }
       const mix=ref.gi<0; box.classList.toggle('mix',mix);

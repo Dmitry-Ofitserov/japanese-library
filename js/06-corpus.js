@@ -3,7 +3,32 @@
 function groupOrder(){ const g=S.index.groups, base=g.filter(x=>x.kind==='notebook').concat(g.filter(x=>x.kind!=='notebook')), ix=new Map((S.eord||[]).map((id,i)=>[id,i]));
   const key=(x,i)=>ix.has(x.id)?ix.get(x.id):1e4+i; return base.map((x,i)=>[x,key(x,i)]).sort((a,b)=>a[1]-b[1]).map(p=>p[0]); }
 function saveEord(){ LS.set('eord.v1',S.eord); if(S.db) S.db.doc('settings/eord').set({ids:S.eord}).catch(()=>{}); }
-function moveEp(id,d){ const ids=groupOrder().map(g=>g.id), i=ids.indexOf(id), j=i+d; if(i<0||j<0||j>=ids.length) return; [ids[i],ids[j]]=[ids[j],ids[i]]; S.eord=ids; saveEord(); derive(); }
+function moveEp(id,d){ const ids=groupOrder().map(g=>g.id), i=ids.indexOf(id), j=i+d; if(i<0||j<0||j>=ids.length) return; [ids[i],ids[j]]=[ids[j],ids[i]]; S.eord=ids; saveEord(); computeJitenNewCounts(); derive(); }
+function computeJitenNewCounts(){
+  const ix=S.jitenVocabIndex, seen=new Set(), fresh=new Map();
+  if(!ix || !ix.groups){ S.jitenNewBy=fresh; S.jitenBatchStats=new Map(); return fresh; }
+  groupOrder().forEach(g=>{
+    const ids=(ix.groups[g.id] && ix.groups[g.id].wordIds) || [];
+    if(S.excl && S.excl.has(g.id)){ fresh.set(g.id,0); return; }
+    let n=0;
+    ids.forEach(id=>{ if(!seen.has(id)){ n++; seen.add(id); } });
+    fresh.set(g.id,n);
+  });
+  S.jitenNewBy=fresh;
+  S.jitenBatchStats=new Map();
+  Object.entries(ix.batches||{}).forEach(([id,b])=>{
+    const union=new Set();
+    (b.groupIds||[]).forEach(gid=>(ix.groups[gid]&&ix.groups[gid].wordIds||[]).forEach(w=>union.add(w)));
+    const newCount=(b.groupIds||[]).reduce((a,gid)=>a+(fresh.get(gid)||0),0);
+    S.jitenBatchStats.set(id,{uniqueWordCount:union.size,newWordCount:newCount,title:b.title||id});
+  });
+  document.querySelectorAll('[data-jiten-group-count]').forEach(el=>{
+    const id=el.dataset.jitenGroupCount, g=meta(id), n=fresh.get(id)||0;
+    if(g) el.textContent=g.kind==='vocab' ? n+' new · '+g.count+' total words' : n+' new Jiten words';
+  });
+  if(S.view==='ep' && typeof fillEpSelect==='function'){ fillEpSelect(); updateProgress(); }
+  return fresh;
+}
 const PUNCT=/[\s、。，,！？!?…「」『』*～~・"]/;
 const KJ=/[一-鿿]/;
 /* kanji in your episodes that are not in the 3,000-kanji deck: numbered on from 3001 in the order they first appear, each with a keyword */
@@ -11,19 +36,19 @@ const KEXTRA={'濘':[3001,'mire'],'譚':[3002,'saga'],'贄':[3003,'victim'],'漲
 function kInfo(ch){ const d=S.deckMap&&S.deckMap.get(ch); if(d) return d; const x=KEXTRA[ch]; return x?{k:ch,frame:x[0],kw:x[1],on:'',kun:'',story:'',extra:true}:{k:ch,frame:null,kw:'',on:'',kun:'',story:'',extra:true}; }
 const escA = s => esc(s).replace(/"/g,'&quot;');
 let corpus=null;
-function prepLines(d){ d._prep=true; d.lines.forEach(L=>{ let full='', norm='', map=[];
+function prepLines(d){ if(!d || !d.lines) return d; d._prep=true; d.lines.forEach(L=>{ let full='', norm='', map=[];
   L.tk.forEach((h,i)=>{ const s=surf(h); full+=s; for(let k=0;k<s.length;k++){ if(!PUNCT.test(s[k])){ norm+=s[k]; map.push(i); } } }); L._f=full; L._n=norm; L._m=map; }); return d; }
 function ensureCorpus(){
-  if(!corpus) corpus = Promise.all([...S.index.groups.map(g=>loadGroup(g.id)), loadLemmas()]).then(()=>{
+  if(!corpus) corpus = Promise.all([...S.index.groups.filter(g=>g.kind!=='vocab').map(g=>loadGroup(g.id)), loadLemmas(), loadJitenVocabIndex()]).then(()=>{
     S.index.groups.forEach(g=>{
-      const d=S.data.get(g.id); if(d._prep) return; d._prep=true;
+      const d=S.data.get(g.id); if(!d || !d.lines || d._prep) return; d._prep=true;
       d.lines.forEach(L=>{
         let full='', norm='', map=[];
         L.tk.forEach((h,i)=>{ const s=surf(h); full+=s; for(let k=0;k<s.length;k++){ if(!PUNCT.test(s[k])){ norm+=s[k]; map.push(i); } } });
         L._f=full; L._n=norm; L._m=map;
       });
     });
-    buildKanjiIndex();
+    buildKanjiIndex(); computeJitenNewCounts();
   }).catch(e=>{ corpus=null; throw e; });
   return corpus;
 }
@@ -60,7 +85,7 @@ function findWord(L,x,e){
   return null;
 }
 const normWord = w => w.replace(/[+＋\s…*～~・、。！？!?「」]/g,'');
-function lineOf(gid,n){ const d=S.data.get(gid); if(!d) return null; const L=d.lines[n-1]; return (L && L.n===n) ? L : d.lines.find(x=>x.n===n); }
+function lineOf(gid,n){ const d=S.data.get(gid); if(!d || !d.lines) return null; const L=d.lines[n-1]; return (L && L.n===n) ? L : d.lines.find(x=>x.n===n); }
 function hitsFor(L,idx,len){ const s=new Set(); if(idx>=0) for(let k=idx;k<idx+len;k++) s.add(L._m[k]); return s; }
 function isLearnedLine(gid,n){ return getLearned(gid).has(n); }
 

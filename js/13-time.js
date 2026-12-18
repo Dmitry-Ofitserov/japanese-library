@@ -9,7 +9,7 @@ S.wfull = LS.get('wscale','stage')==='full';
 function saveExcl(){ LS.set('excl.v1',[...S.excl]); if(S.db) S.db.doc('settings/excl').set({ids:[...S.excl]}).catch(()=>{}); }
 function computePotential(){
   const w=new Set(S.words.map(e=>e.word));
-  groupOrder().forEach(g=>{ if(S.excl.has(g.id)) return; const d=S.data.get(g.id); if(!d) return; const set=getLearned(g.id);
+  groupOrder().forEach(g=>{ if(S.excl.has(g.id)) return; const d=S.data.get(g.id); if(!d || !d.lines) return; const set=getLearned(g.id);
     d.lines.forEach(L=>{ if(set.has(L.n)) return; L.b.forEach(b=>wordsOf(b).forEach(x=>{ if(!isLoan(x.word)) w.add(x.word); })); }); });
   S.potW=w.size; S.potK=S.kstats?S.kstats.l+S.kstats.p:0;
 }

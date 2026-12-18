@@ -68,7 +68,7 @@ function fillK(det,n){
 function allWordMap(){
   if(S.awm) return S.awm;
   const m=new Map(), lr=new Set(S.words.map(w=>w.word));
-  groupOrder().forEach(g=>{ const d=S.data.get(g.id); if(!d) return; d.lines.forEach(L=>L.b.forEach(b=>{
+  groupOrder().forEach(g=>{ const d=S.data.get(g.id); if(!d || !d.lines) return; d.lines.forEach(L=>L.b.forEach(b=>{
     wordsOf(b).forEach(x=>{ if(!m.has(x.word)) m.set(x.word,{word:x.word,reading:x.reading,meaning:x.gloss,learned:lr.has(x.word)}); }); })); });
   return (S.awm=m);
 }

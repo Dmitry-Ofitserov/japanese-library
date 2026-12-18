@@ -10,8 +10,8 @@
     p.style.cssText='position:fixed;top:0;left:0;right:0;bottom:0;z-index:99999;background:#141414;color:#eee;font:13px/1.5 system-ui;padding:18px;overflow:auto';
     p.innerHTML=`<div style="max-width:860px;margin:0 auto">
       <h2 style="margin:0 0 6px">Review-record diagnostics</h2>
-      <p style="color:#999;margin:0 0 12px">Live data from this session. Block N = deck positions N×size…+size−1 (words 20, kanji 25). The app's own block numbers are one higher (N+1).</p>
-      <label>Kind <select id="rpKind" style="background:#222;color:#eee;border:1px solid #444;padding:4px 6px"><option value="W">Words (20 per block)</option><option value="K">Kanji (25 per block)</option></select></label>
+      <p style="color:#999;margin:0 0 12px">Live data from this session. Block N = deck positions N×size…+size−1. The app's own block numbers are one higher (N+1).</p>
+      <label>Kind <select id="rpKind" style="background:#222;color:#eee;border:1px solid #444;padding:4px 6px"><option value="W">Words (${SIZE.W} per block)</option><option value="K">Kanji (${SIZE.K} per block)</option></select></label>
       <label style="margin-left:10px">Block number <input id="rpB" value="0" style="width:70px;background:#222;color:#eee;border:1px solid #444;padding:4px 6px"></label>
       <label style="margin-left:10px">Review count <input id="rpC" value="5" style="width:50px;background:#222;color:#eee;border:1px solid #444;padding:4px 6px"></label>
       <button id="rpGo" style="margin-left:10px;background:#6b5bd2;color:#fff;border:0;padding:6px 14px;cursor:pointer">Diagnose</button>
@@ -31,9 +31,9 @@
   const esc=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
   function deck(kind){
     if(kind==='K'){ if(!S.deck || !S.deck.length) return null; return S.deck; }
-    return S.words.slice().sort((a,b)=>a.rank-b.rank||a.i-b.i);
+    return lxItems().map(item=>item.e);
   }
-  const SIZE={W:20, K:25};
+  const SIZE={W:WORD_BLOCK, K:KBS};
   /* the review-record key of an item: words use their id, kanji 'K|<kanji>' */
   const ridOf=(kind,x)=>kind==='K'?'K|'+x.k:x.word;
   const itemHTML=(kind,x)=>kind==='K'

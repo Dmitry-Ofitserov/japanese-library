@@ -38,12 +38,12 @@ function stripNames(word){
 }
 function computeNames(){
   const order=groupOrder(), rank=new Map(order.map((g,i)=>[g.id,i])), m=new Map();
-  order.forEach(g=>{ const set=getLearned(g.id), d=S.data.get(g.id); if(!d) return;
+  order.forEach(g=>{ const set=getLearned(g.id), d=S.data.get(g.id); if(!d || !d.lines) return;
     d.lines.forEach(L=>{ if(!set.has(L.n)||!L._n) return; const ts=getAt(g.id,L.n);
       S.nameList.forEach(nm=>{ if(L._n.indexOf(nm.n)<0) return; const e=m.get(nm.n);
         if(!e) m.set(nm.n,{word:nm.show,key:nm.n,reading:'',means:[],ts,src:{gid:g.id,n:L.n},isName:true}); else e.ts=Math.min(e.ts,ts); }); }); });
   /* meanings: bullets whose whole headword is exactly the name */
-  order.forEach(g=>{ const d=S.data.get(g.id); if(!d) return; d.lines.forEach(L=>L.b.forEach(b=>{
+  order.forEach(g=>{ const d=S.data.get(g.id); if(!d || !d.lines) return; d.lines.forEach(L=>L.b.forEach(b=>{
     const i=b.indexOf(' - '); if(i<0) return; const head=b.slice(0,i).replace(/\s*\([^)]*\)/g,''), e=m.get(normWord(head)); if(!e) return;
     const mean=b.slice(i+3).trim(), r=b.slice(0,i).match(/\(([^)]*)\)/);
     if(r && !e.reading && /^[぀-ヿ]+$/.test(r[1])) e.reading=r[1];
@@ -51,7 +51,7 @@ function computeNames(){
   const names=[...m.values()];
   names.forEach((e,i)=>{
     e.i=i; e.inst=[]; const wn=normWord(e.word);
-    order.forEach(g=>{ const d=S.data.get(g.id); if(!d) return; d.lines.forEach(L=>{ const idx=L._n?L._n.indexOf(wn):-1; if(idx>=0) e.inst.push({gid:g.id,n:L.n,idx,len:wn.length}); }); });
+    order.forEach(g=>{ const d=S.data.get(g.id); if(!d || !d.lines) return; d.lines.forEach(L=>{ const idx=L._n?L._n.indexOf(wn):-1; if(idx>=0) e.inst.push({gid:g.id,n:L.n,idx,len:wn.length}); }); });
     e.first=e.inst[0]||{gid:e.src.gid,n:e.src.n,idx:-1,len:0}; e.rank=rank.get(e.first.gid)*1e6+e.first.n;
     if(!e.means.length) e.means.push('Character name');
   });
@@ -85,7 +85,7 @@ let toastT=null;
 function toast(msg,undo){ const t=$('#toast'); S.undo=undo||null; t.innerHTML='<span>'+esc(msg)+'</span>'+(undo?'<button data-undo>Undo</button>':''); t.hidden=false; clearTimeout(toastT); toastT=setTimeout(hideToast,7000); }
 function hideToast(){ const t=$('#toast'); if(t) t.hidden=true; S.undo=null; }
 S.wview=LS.get('wview','cards');
-S.wsq=(v=>[500,3,2,1000].includes(v)?v:({400:500,200:3,250:3,800:1000})[v]||500)(LS.get('wsq',500)); S.wview='grid';
+S.wsq=(v=>v===500?WORD_SQUARE:([WORD_SQUARE,3,2,1000].includes(v)?v:({200:3,250:3,800:1000})[v]||WORD_SQUARE))(LS.get('wsq',WORD_SQUARE)); S.wview='grid';
 S.kcols=LS.get('kcols',1);
 S.fullw=LS.get('fullw',true);
 function syncFullw(){ document.querySelectorAll('[data-fullw]').forEach(b=>b.setAttribute('aria-pressed',(b.dataset.fullw==='1')===!!S.fullw)); const w=$('#wfwSeg'); if(w) w.hidden=S.wtab==='names'||S.wview!=='grid'; }
@@ -108,15 +108,85 @@ let dTimer=null;
 function scheduleWords(){ clearTimeout(dTimer); dTimer=setTimeout(derive,250); }
 async function derive(){
   try{ await ensureCorpus(); }catch(e){ return; }
-  S.awm=null; buildKanjiIndex(); computeKanjiStats(); computeWordStats(); computeWords(); computeNames(); buildCatalog(); updateBars();
+  const jitenSeries=[...new Set(S.index.groups.filter(g=>g.kind==='vocab'&&g.seriesId).map(g=>g.seriesId))];
+  await Promise.all(jitenSeries.map(id=>loadJitenEntryCatalog(id).catch(()=>new Map())));
+  computeJitenNewCounts();
+  S.awm=null; buildKanjiIndex(); computeKanjiStats(); computeWordStats(); computeWords(); queueJitenRanksForLibrary(); computeNames(); buildCatalog(); updateBars();
   if(S.view==='words') renderWords(true); else if(S.view==='kanji') renderKanji(true); else if(S.view==='ep'){ paintAll(); paintNew(); } else if(S.view==='options') updateRuleCounts(); else if(S.view==='stats') renderStats(); else if(S.view==='listen') renderListen();
 }
 /* order of the word library: episodes in study order, inside each the order words first appear in that episode */
 function wKey(e){ const r=S._wc.rank.get(e.src.gid), sq=S.wseq&&S.wseq.get(e.src.gid), q=sq&&sq.get(e.word); return (r==null?999:r)*1e6+(q==null?(e.src.n||0):q); }
+function jitenBare(text){ return String(text||'').replace(/\[[^\]]*\]/g,'').trim(); }
+function jitenReading(text){
+  text=String(text||'');
+  if(/\[[^\]]+\]/.test(text)) return toHira(text.replace(/([^\[\]]+)\[([^\[\]]+)\]/g,'$2').replace(/[\[\]]/g,''));
+  const bare=jitenBare(text); return /^[\u3040-\u30ff\u30fc]+$/.test(bare)?toHira(bare):'';
+}
+function buildJitenFutureItems(order,rank,words,loans,pend){
+  const ix=S.jitenVocabIndex, out=[], seen=new Set(), aliasIds=new Map(), aliasSurfaceIds=new Map(), aliasForms=new Map(), entryForms=new Map(), entries=new Map();
+  if(!ix||!ix.groups) return out;
+  const formParts=entry=>{
+    const forms=(entry.forms||[]).map(f=>({raw:String(f.text||''),bare:jitenBare(f.text),reading:jitenReading(f.text),readingIndex:f.readingIndex!=null&&Number.isInteger(+f.readingIndex)?+f.readingIndex:null,frequencyRank:f.frequencyRank!=null&&Number.isFinite(+f.frequencyRank)?+f.frequencyRank:null})).filter(f=>f.bare);
+    return forms;
+  };
+  order.forEach(g=>{
+    const data=ix.groups[g.id], catalog=S.jitenEntryCatalogs&&S.jitenEntryCatalogs.get(g.seriesId);
+    if(!data||!catalog) return;
+    (data.wordIds||[]).forEach(value=>{
+      const id=+value; if(entries.has(id)) return;
+      const entry=catalog.get(id); if(!entry) return;
+      entries.set(id,entry); const forms=formParts(entry); entryForms.set(id,forms);
+      forms.forEach(f=>{
+        const surface=normWord(f.bare), key=surface+'|'+normWord(f.reading);
+        if(!aliasIds.has(key)) aliasIds.set(key,new Set()); aliasIds.get(key).add(id);
+        if(!aliasSurfaceIds.has(surface)) aliasSurfaceIds.set(surface,new Set()); aliasSurfaceIds.get(surface).add(id);
+        if(!aliasForms.has(key)) aliasForms.set(key,[]); aliasForms.get(key).push({id,form:f});
+      });
+    });
+  });
+  const exactForm=(word,reading)=>{
+    const surface=normWord(word), read=normWord(toHira(reading||''));
+    let forms=read?aliasForms.get(surface+'|'+read):null;
+    if(!forms||!forms.length){
+      const ids=aliasSurfaceIds.get(surface); if(!ids||ids.size!==1) return null;
+      const id=ids.values().next().value, candidates=(entryForms.get(id)||[]).filter(f=>normWord(f.bare)===surface&&(!read||normWord(f.reading)===read));
+      forms=candidates.map(form=>({id,form}));
+    }
+    const distinct=new Map((forms||[]).filter(x=>!read||normWord(x.form.reading)===read).map(x=>[x.id+'|'+x.form.readingIndex,x]));
+    return distinct.size===1?[...distinct.values()][0]:null;
+  };
+  [...words,...loans,...pend.values()].forEach(e=>{
+    const hit=exactForm(e.word,e.reading); if(!hit) return;
+    e.jitenId=hit.id; e.jitenReadingIndex=hit.form.readingIndex; e.jitenRank=hit.form.frequencyRank;
+  });
+  const coveredIds=new Set();
+  [...words,...loans,...pend.values()].filter(e=>!S.excl.has(e.src.gid)).forEach(e=>{
+    const surface=normWord(e.word), reading=normWord(toHira(e.reading||''));
+    const exact=aliasIds.get(surface+'|'+reading);
+    if(exact&&exact.size===1) coveredIds.add(exact.values().next().value);
+    else { const ids=aliasSurfaceIds.get(surface); if(ids&&ids.size===1) coveredIds.add(ids.values().next().value); }
+  });
+  order.forEach(g=>{
+    const data=ix.groups[g.id]; if(!data) return;
+    const ids=data.wordIds||[]; if(S.excl.has(g.id)) return;
+    if(g.kind!=='vocab'){ ids.forEach(id=>seen.add(+id)); return; }
+    ids.forEach((value,i)=>{
+      const id=+value; if(seen.has(id)) return; seen.add(id);
+      if(coveredIds.has(id)) return;
+      const entry=entries.get(id), forms=entryForms.get(id)||[]; if(!entry||!forms.length) return;
+      const primary=forms[0], meanings=entry.meanings||[], src={gid:g.id,n:i+1}, key=(rank.get(g.id)||0)*1e6+i;
+      const e={word:primary.bare,reading:primary.reading,gloss:meanings[0]||'',means:meanings.slice(1,5),ts:0,
+        src,first:{gid:g.id,n:i+1,idx:-1,len:0},inst:[],jitenOnly:true,jitenId:id,jitenReadingIndex:primary.readingIndex,jitenRank:primary.frequencyRank,rank:key,
+        forms:forms.map(f=>({f:f.bare,c:1,html:jitenTextHtml(f.raw)}))};
+      out.push({e,g:true,jiten:true,k:key});
+    });
+  });
+  return out;
+}
 function prepWord(e){
   const {order,rank,occ,forms}=S._wc;
     e.inst=[]; const st=S.wst0 && S.wst0.get(e.word), on=occ.get(e.word)||new Set();
-    order.forEach(g=>{ const d=S.data.get(g.id); if(!d) return; d.lines.forEach(L=>{
+    order.forEach(g=>{ const d=S.data.get(g.id); if(!d || !d.lines) return; d.lines.forEach(L=>{
       const f=findWord(L,null,st||{s:stemOf(e.word).s,forms:[]});
       if(f) e.inst.push({gid:g.id,n:L.n,idx:f.idx,len:f.len}); else if(on.has(g.id+':'+L.n)) e.inst.push({gid:g.id,n:L.n,idx:-1,len:0}); }); });
     e.first = e.inst[0] || {gid:e.src.gid,n:e.src.n,idx:-1,len:0};
@@ -129,7 +199,7 @@ function computeWords(){
   const order=groupOrder(), rank=new Map(order.map((g,i)=>[g.id,i])), map=new Map(), pend=new Map();
   S.wseq=new Map();
   order.forEach(g=>{
-    const set=getLearned(g.id), d=S.data.get(g.id); if(!d) return;
+    const set=getLearned(g.id), d=S.data.get(g.id); if(!d || !d.lines) return;
     /* where each word first shows up inside this episode: its place in the episode's block of the word grid */
     const sq=new Map(); S.wseq.set(g.id,sq); d.lines.forEach(L=>L.b.forEach(b=>wordsOf(b).forEach(x=>{ if(!sq.has(x.word)) sq.set(x.word,sq.size); })));
     d.lines.forEach(L=>{ if(set.has(L.n)) return; L.b.forEach(b=>wordsOf(b).forEach(x=>{ if(!pend.has(x.word)) pend.set(x.word,{word:x.word,reading:x.reading,gloss:x.gloss,means:[],ts:Infinity,src:{gid:g.id,n:L.n}}); })); });
@@ -151,6 +221,10 @@ function computeWords(){
   S.newBy=new Map(); words.forEach(e=>S.newBy.set(e.src.gid,(S.newBy.get(e.src.gid)||0)+1));
   /* words not learned yet go to the first group whose (unlearned) lines have them */
   S.potBy=new Map(); pend.forEach(e=>!isLoan(e.word) && S.potBy.set(e.src.gid,(S.potBy.get(e.src.gid)||0)+1));
+  S.jitenFutureItems=buildJitenFutureItems(order,rank,words,loans,pend);
+  S.jitenFutureById=new Map(S.jitenFutureItems.map(x=>[x.e.jitenId,x.e]));
+  S.jitenFutureByWord=new Map(); S.jitenFutureItems.forEach(x=>{ if(!S.jitenFutureByWord.has(x.e.word)) S.jitenFutureByWord.set(x.e.word,x.e); });
+  S._wbc=null;
   if(S.view==='ep'){ fillEpSelect(); updateProgress(); }
 }
 const newW=id=>(S.newBy&&S.newBy.get(id))||0;
@@ -159,7 +233,7 @@ const nwTxt=id=>{ const a=newW(id), t=a+potW(id); return t?a+'/'+t+' new words':
 /* the forms a word takes in the lines: the piece of each note headword that holds the word, with the line's furigana */
 function wordForms(){
   const m=new Map();
-  groupOrder().forEach(g=>{ const d=S.data.get(g.id); if(!d) return; d.lines.forEach(L=>L.b.forEach(b=>{
+  groupOrder().forEach(g=>{ const d=S.data.get(g.id); if(!d || !d.lines) return; d.lines.forEach(L=>L.b.forEach(b=>{
     const xs=wordsOf(b); if(!xs.length) return;
     const head=b.slice(0,b.indexOf(' - ')).replace(/\s*\([^)]*\)/g,''), pieces=head.split(/[+＋\s]+/).map(normWord).filter(Boolean);
     xs.forEach(x=>{
@@ -181,7 +255,7 @@ function formRuby(L,f){
 /* every line whose notes contain a word, learned or not */
 function wordOcc(){
   const m=new Map();
-  groupOrder().forEach(g=>{ const d=S.data.get(g.id); if(!d) return; d.lines.forEach(L=>L.b.forEach(b=>wordsOf(b).forEach(x=>{
+  groupOrder().forEach(g=>{ const d=S.data.get(g.id); if(!d || !d.lines) return; d.lines.forEach(L=>L.b.forEach(b=>wordsOf(b).forEach(x=>{
     let s=m.get(x.word); if(!s){ s=new Set(); m.set(x.word,s); } s.add(g.id+':'+L.n); }))); });
   return m;
 }
@@ -226,8 +300,154 @@ function kanjiStrip(w){
   return '<div class="kstrip">'+ks.map(ch=>{ const d=kInfo(ch);
     return '<button class="kchip" data-k="'+escA(ch)+'"><b lang="ja">'+esc(ch)+'</b><span class="kn">'+(d.frame?'#'+d.frame:'—')+'</span><span class="kw">'+esc(d.kw||'')+'</span></button>'; }).join('')+'</div>';
 }
+const JITEN_MEDIA_TYPES={1:'Anime',2:'Drama',3:'Movies',4:'Novels',5:'Non-fiction',6:'Video games',7:'Visual novels',8:'Web novels',9:'Manga',10:'Audio',11:'YouTube'};
+const JITEN_RANK_DATA=new Map(), JITEN_RANK_PENDING=new Map();
+const JITEN_RANK_QUEUE=[], JITEN_RANK_REQUEST_INTERVAL=650;
+const JITEN_RANK_DB_NAME='anime-sentence-jiten-ranks', JITEN_RANK_STORE='frequency-ranks';
+let jitenRankDBPromise=null, jitenRankQueueRunning=false, jitenRankLastRequest=0;
+function openJitenRankDB(){
+  if(!('indexedDB' in window)) return Promise.resolve(null);
+  if(!jitenRankDBPromise) jitenRankDBPromise=new Promise(resolve=>{
+    let request, settled=false;
+    const done=db=>{ if(settled){ if(db) db.close(); return; } settled=true; resolve(db); };
+    try{ request=indexedDB.open(JITEN_RANK_DB_NAME,1); }catch(_){ done(null); return; }
+    request.onupgradeneeded=()=>{ const db=request.result; if(!db.objectStoreNames.contains(JITEN_RANK_STORE)) db.createObjectStore(JITEN_RANK_STORE,{keyPath:'key'}); };
+    request.onsuccess=()=>{ const db=request.result; db.onversionchange=()=>db.close(); done(db); };
+    request.onerror=()=>done(null); request.onblocked=()=>done(null);
+  });
+  return jitenRankDBPromise;
+}
+async function readJitenRankCache(key){
+  const db=await openJitenRankDB();
+  if(db) try{
+    const saved=await new Promise(resolve=>{ let tx; try{ tx=db.transaction(JITEN_RANK_STORE,'readonly'); const req=tx.objectStore(JITEN_RANK_STORE).get(key); req.onsuccess=()=>resolve(req.result&&req.result.data||null); req.onerror=()=>resolve(null); tx.onabort=()=>resolve(null); }catch(_){ resolve(null); } });
+    if(saved) return saved;
+  }catch(_){}
+  return LS.get('jiten-rank.v1.'+key,null);
+}
+async function writeJitenRankCache(key,data){
+  JITEN_RANK_DATA.set(key,data);
+  const db=await openJitenRankDB();
+  if(db){
+    const saved=await new Promise(resolve=>{ let tx; try{ tx=db.transaction(JITEN_RANK_STORE,'readwrite'); tx.objectStore(JITEN_RANK_STORE).put({key,data,savedAt:Date.now()}); tx.oncomplete=()=>resolve(true); tx.onerror=tx.onabort=()=>resolve(false); }catch(_){ resolve(false); } });
+    if(saved) return;
+  }
+  LS.set('jiten-rank.v1.'+key,data);
+}
+function rankWait(ms){ return new Promise(resolve=>setTimeout(resolve,ms)); }
+function pumpJitenRankQueue(){
+  if(jitenRankQueueRunning) return;
+  jitenRankQueueRunning=true;
+  (async()=>{
+    while(JITEN_RANK_QUEUE.length){
+      const task=JITEN_RANK_QUEUE.shift();
+      try{
+        let data=JITEN_RANK_DATA.get(task.key)||await readJitenRankCache(task.key);
+        if(!data){
+          let response, attempt=0;
+          do{
+            const wait=JITEN_RANK_REQUEST_INTERVAL-(Date.now()-jitenRankLastRequest);
+            if(wait>0) await rankWait(wait);
+            jitenRankLastRequest=Date.now();
+            response=await fetch(JITEN_API_BASE+'/vocabulary/'+encodeURIComponent(task.id)+'/'+encodeURIComponent(task.readingIndex)+'/frequency-ranks?includeLists=false');
+            if(response.status!==429) break;
+            if(attempt++>=3) throw new Error('Jiten rank rate limit persisted after retries');
+            const retry=Number(response.headers.get('Retry-After'))*1000||5000;
+            await rankWait(Math.max(retry,JITEN_RANK_REQUEST_INTERVAL));
+          }while(true);
+          if(!response.ok) throw new Error('HTTP '+response.status);
+          data=await response.json(); await writeJitenRankCache(task.key,data);
+        }else JITEN_RANK_DATA.set(task.key,data);
+        task.resolve(data);
+      }catch(error){ task.reject(error); }
+      finally{ JITEN_RANK_PENDING.delete(task.key); }
+    }
+    jitenRankQueueRunning=false;
+    if(JITEN_RANK_QUEUE.length) pumpJitenRankQueue();
+  })().catch(()=>{ jitenRankQueueRunning=false; });
+}
+function requestJitenRank(key,id,readingIndex,priority){
+  const cached=JITEN_RANK_DATA.get(key); if(cached) return Promise.resolve(cached);
+  const pending=JITEN_RANK_PENDING.get(key);
+  if(pending){
+    if(priority){ const i=JITEN_RANK_QUEUE.findIndex(x=>x.key===key); if(i>0) JITEN_RANK_QUEUE.unshift(JITEN_RANK_QUEUE.splice(i,1)[0]); }
+    return pending;
+  }
+  let resolve,reject; const promise=new Promise((yes,no)=>{ resolve=yes; reject=no; });
+  JITEN_RANK_PENDING.set(key,promise);
+  const task={key,id,readingIndex,resolve,reject};
+  if(priority) JITEN_RANK_QUEUE.unshift(task); else JITEN_RANK_QUEUE.push(task);
+  pumpJitenRankQueue(); return promise;
+}
+function queueJitenRanksForLibrary(){
+  const all=[...(S.words||[]),...(S.loans||[]),...(S.jitenFutureItems||[]).map(x=>x.e)], unique=new Map();
+  all.forEach(e=>{ if(e.jitenId==null||e.jitenReadingIndex==null) return; const key=e.jitenId+'|'+e.jitenReadingIndex; if(!unique.has(key)) unique.set(key,{id:e.jitenId,readingIndex:e.jitenReadingIndex}); });
+  unique.forEach((x,key)=>{ requestJitenRank(key,x.id,x.readingIndex,false).catch(()=>{}); });
+}
+let jitenRankTip=null, jitenRankTarget=null, jitenRankToken=0, jitenRankTimer=null;
+function jitenRankLabel(e){
+  const key=e.jitenId!=null&&e.jitenReadingIndex!=null?e.jitenId+'|'+e.jitenReadingIndex:'';
+  const data=key&&JITEN_RANK_DATA.get(key), n=data&&data.global&&data.global.rank;
+  return n||e.jitenRank||null;
+}
+function jitenRankTipNode(){
+  if(jitenRankTip) return jitenRankTip;
+  jitenRankTip=document.createElement('div'); jitenRankTip.id='jitenRankTip'; jitenRankTip.className='jrt'; jitenRankTip.hidden=true; jitenRankTip.setAttribute('role','tooltip');
+  document.body.appendChild(jitenRankTip); return jitenRankTip;
+}
+function jitenRankNum(x){ return x&&x.rank!=null&&Number.isFinite(+x.rank)?'#'+Number(x.rank).toLocaleString('en-US'):'—'; }
+function jitenRankMeta(x){
+  if(!x) return '';
+  const pct=x.percentage!=null&&Number.isFinite(+x.percentage)?Number(x.percentage).toFixed(1)+'%':'';
+  const amount=x.amount!=null&&Number.isFinite(+x.amount)?Number(x.amount).toLocaleString('en-US')+' entries':'';
+  return [pct,amount].filter(Boolean).join(' · ');
+}
+function jitenRankHTML(data){
+  const global=data&&data.global, by=data&&data.byType||{};
+  const rows=Object.entries(JITEN_MEDIA_TYPES).map(([id,label])=>{
+    const x=by[id], meta=jitenRankMeta(x);
+    return '<div class="jrtRow"><span>'+label+'</span><b>'+jitenRankNum(x)+'</b><small>'+esc(meta||'No rank')+'</small></div>';
+  }).join('');
+  return '<div class="jrtHead"><b>Jiten ranks</b><span>Across all media</span></div><div class="jrtGlobal"><b>'+jitenRankNum(global)+'</b><span>'+esc(jitenRankMeta(global)||'Global frequency rank')+'</span></div><div class="jrtRows">'+rows+'</div><div class="jrtFoot">Rank data from Jiten</div>';
+}
+function positionJitenRankTip(target){
+  if(!jitenRankTip||!target) return;
+  const r=target.getBoundingClientRect(), gap=8, width=jitenRankTip.offsetWidth||320, height=jitenRankTip.offsetHeight||280;
+  let left=Math.min(Math.max(8,r.left),innerWidth-width-8);
+  if(left+width>innerWidth-8) left=Math.max(8,innerWidth-width-8);
+  let top=r.bottom+gap; if(top+height>innerHeight-8) top=r.top-height-gap;
+  jitenRankTip.style.left=Math.max(8,left)+'px'; jitenRankTip.style.top=Math.max(8,top)+'px';
+}
+async function showJitenRank(target,anchor){
+  const key=target.dataset.jrank, token=++jitenRankToken; jitenRankTarget=target;
+  anchor=anchor||target; const tip=jitenRankTipNode(); target.setAttribute('aria-describedby',tip.id); tip.innerHTML='<div class="jrtLoading">Loading Jiten ranks…</div>'; tip.hidden=false; positionJitenRankTip(anchor);
+  if(!key){ tip.innerHTML='<div class="jrtLoading">No exact Jiten entry resolved.</div>'; return; }
+  const [id,readingIndex]=key.split('|'), promise=requestJitenRank(key,id,readingIndex,true);
+  try{
+    const data=JITEN_RANK_DATA.get(key)||await promise;
+    document.querySelectorAll('[data-jrank]').forEach(el=>{ if(el.dataset.jrank===key){ const n=data.global&&data.global.rank, grid=el.matches('.wgc'), badge=grid?el.querySelector('.wgrank'):el; if(n&&badge){ badge.textContent='JT #'+n; badge.title='Jiten global rank '+n+' · hover for media breakdown'; const word=grid&&el.querySelector('[lang="ja"]'); el.setAttribute('aria-label',(word?word.textContent+' · ':'')+'Jiten global frequency rank '+n+'; hover for ranks by media'); } } });
+    if(token!==jitenRankToken||jitenRankTarget!==target) return;
+    tip.innerHTML=jitenRankHTML(data); positionJitenRankTip(anchor);
+  }catch(_){ if(token===jitenRankToken){ tip.innerHTML='<div class="jrtLoading">Could not load Jiten rank details. Try hovering again.</div>'; positionJitenRankTip(anchor); } }
+}
+function hideJitenRank(target){
+  if(target&&jitenRankTarget!==target) return;
+  clearTimeout(jitenRankTimer); jitenRankTimer=null; jitenRankToken++; if(jitenRankTarget) jitenRankTarget.removeAttribute('aria-describedby'); jitenRankTarget=null; if(jitenRankTip) jitenRankTip.hidden=true;
+}
+function queueJitenRank(target,anchor){ clearTimeout(jitenRankTimer); jitenRankTarget=target; jitenRankTimer=setTimeout(()=>{ if(jitenRankTarget===target) showJitenRank(target,anchor||target); },550); }
+document.addEventListener('pointerover',e=>{ const t=e.target.closest&&e.target.closest('[data-jrank]'), anchor=e.target.closest&&e.target.closest('.wgrank'); if(t&&(!(e.relatedTarget&&t.contains(e.relatedTarget))||(anchor&&!(e.relatedTarget&&anchor.contains(e.relatedTarget))))) queueJitenRank(t,anchor||t); });
+document.addEventListener('pointerout',e=>{ const t=e.target.closest&&e.target.closest('[data-jrank]'), anchor=e.target.closest&&e.target.closest('.wgrank'); if(t&&(!(e.relatedTarget&&t.contains(e.relatedTarget))||(anchor&&!(e.relatedTarget&&anchor.contains(e.relatedTarget))))) hideJitenRank(t); });
+document.addEventListener('focusin',e=>{ const t=e.target.closest&&e.target.closest('[data-jrank]'); if(t) queueJitenRank(t,t); });
+document.addEventListener('focusout',e=>{ const t=e.target.closest&&e.target.closest('[data-jrank]'); if(t) hideJitenRank(t); });
+document.addEventListener('scroll',()=>hideJitenRank(),{passive:true});
+addEventListener('resize',()=>hideJitenRank());
+function wordJitenBadge(e){
+  const jk=e.jitenId!=null&&e.jitenReadingIndex!=null?e.jitenId+'|'+e.jitenReadingIndex:'';
+  const jr=jk?jitenRankLabel(e):null;
+  return '<button class="jrank" type="button"'+(jk?' data-jrank="'+jk+'"':' disabled')+' aria-label="'+escA(jk?'Jiten global rank '+(jr||'unavailable')+'; hover for ranks by media':'Jiten rank unavailable')+'" title="'+escA(jk?'Jiten global rank '+(jr||'unavailable')+' · hover for media breakdown':'No exact Jiten entry resolved')+'">'+(jr?'JT #'+jr:'JT #—')+'</button>';
+}
 function wordHead(e,big){
-  return '<div class="wh">'+(e.no?'<span class="wno">#'+e.no+'</span>':'')+'<span class="ww'+(big?' big':'')+'" lang="ja" role="button" tabindex="0" data-say="'+escA(speakWord(e))+'" title="Play">'+furi(e.word,e.reading)+'</span></div>';
+  return '<div class="wh"><div class="whword"><span class="ww'+(big?' big':'')+'" lang="ja" role="button" tabindex="0" data-say="'+escA(speakWord(e))+'" title="Play">'+furi(e.word,e.reading)+'</span></div><div class="whmeta">'+(e.no?'<span class="wno">#'+e.no+'</span>':'')+wordJitenBadge(e)+'</div></div>';
 }
 function wordMeans(e,short){
   if(e.isName) return '<div class="wm">'+e.means.map(m=>'<div>'+esc(m)+'</div>').join('')+'</div>';
@@ -247,6 +467,7 @@ function formsBox(e){
 }
 /* examples: one random line, then the episodes with how often the word is in each; an episode opens to its lines */
 function examplesBox(e,nolink){
+  if(e.jitenOnly) return '<div class="cap2">Jiten vocabulary</div><div class="hint">The line-by-line breakdown has not been added yet.</div>';
   const list=e.inst.length?e.inst:[e.first];
   let lrn=0, unl=0; list.forEach(x=>{ if(isLearnedLine(x.gid,x.n)) lrn++; else if(!S.excl.has(x.gid)) unl++; }); const tot=lrn+unl;
   const lr=list.filter(x=>isLearnedLine(x.gid,x.n)), good=lr.filter(x=>x.idx>=0), pool=good.length?good:lr, q=pool.length?pool[Math.floor(Math.random()*pool.length)]:null;
@@ -256,7 +477,7 @@ function examplesBox(e,nolink){
     '<div class="cap3">By episode</div><div class="weps">'+[...by].map(([gid,xs])=>{ const g=meta(gid)||{short:gid}, l=xs.filter(x=>isLearnedLine(x.gid,x.n)).length;
       return '<details class="wep" data-gid="'+escA(gid)+'" data-w="'+escA(e.word)+'"'+(nolink?' data-nl="1"':'')+'><summary><span class="wen">'+esc(g.short)+(g.title&&g.title!==g.short?' <small>'+esc(g.title)+'</small>':'')+'</span><span class="wec">×'+xs.length+(l?' · '+l+' learned':'')+'</span></summary><div class="ilist wlist"></div></details>'; }).join('')+'</div>';
 }
-function wordEntry(w){ return (S.words||[]).find(e=>e.word===w) || (S.loans||[]).find(e=>e.word===w) || (S.wpend&&S.wpend.get(w)) || (S.names||[]).find(e=>e.word===w); }
+function wordEntry(w){ return (S.words||[]).find(e=>e.word===w) || (S.loans||[]).find(e=>e.word===w) || (S.wpend&&S.wpend.get(w)) || (S.jitenFutureByWord&&S.jitenFutureByWord.get(w)) || (S.names||[]).find(e=>e.word===w); }
 function fillEp(d){
   if(d.dataset.f) return; const e=wordEntry(d.dataset.w); if(!e) return; d.dataset.f='1';
   const xs=(e.inst.length?e.inst:[e.first]).filter(x=>x.gid===d.dataset.gid);
@@ -299,8 +520,9 @@ function tokWord(L,i){
 function openWord(w){
   let i=(S.words||[]).findIndex(e=>e.word===w); if(i>=0){ showWord('w',i); return; }
   i=(S.loans||[]).findIndex(e=>e.word===w); if(i>=0){ showWord('l',i); return; }
-  const e=S.wpend&&S.wpend.get(w); if(!e) return; if(!e.inst) prepWord(e); showWordE(e);
+  const e=(S.wpend&&S.wpend.get(w))||(S.jitenFutureByWord&&S.jitenFutureByWord.get(w)); if(!e) return; if(!e.inst) prepWord(e); showWordE(e);
 }
+function openJitenWord(id){ const e=S.jitenFutureById&&S.jitenFutureById.get(+id); if(e) showWordE(e); }
 function showWord(ws,i){
   const e=(ws==='n'?S.names:ws==='l'?S.loans:S.words)[i]; if(!e) return; showWordE(e);
 }
@@ -324,6 +546,7 @@ function wordStep(d){ const e=S.wcur&&S.wcur.e, nl=e&&wordNavList(e); if(!nl) re
 /* the line where the word first appeared (learned lines first), with the word marked and its meaning in that line from the notes */
 function firstLineBox(e){
   if(e.isName) return '';
+  if(e.jitenOnly) return '<div class="cap2">First seen in '+esc((meta(e.src.gid)||{}).title||'this episode')+'</div><div class="hint">Line-by-line breakdown pending.</div>';
   const list=e.inst.length?e.inst:[e.first], lr=list.filter(x=>isLearnedLine(x.gid,x.n)), cand=lr.length?lr:list; if(!cand.length) return '';
   const nw=normWord(e.word), headOf=b=>{ const i=b.indexOf(' - '); return i>=0?b.slice(0,i):''; }, ctxOf=b=>{ const i=b.indexOf(' - '); return i>=0?b.slice(i+3):b; };
   /* the first line that explains the word itself; failing that, the first line where it is part of a bigger word */
@@ -357,7 +580,7 @@ function renderWords(keep){
   S.wview='grid'; const q=$('#wq').value.trim().toLowerCase(), so='first', LOAN=S.wtab==='loans', src=LOAN?(S.loans||[]):S.words;
   if(!keep) S.wShown=150;
   if(LOAN && !src.length){ view.dataset.gid=''; view.innerHTML='<div class="empty">No loanwords yet. Katakana spellings of foreign words (キス, ボール, パワー…) from your learned lines show up here. They are not counted as words.</div>'; return; }
-  if(!S.words.length){ view.innerHTML='<div class="empty">No words yet. Tick the box next to a line in the Lines tab and every word from its grammar breakdown is added here.</div>'; return; }
+  if(!S.words.length && !(S.jitenFutureItems||[]).length){ view.innerHTML='<div class="empty">No words yet. Tick the box next to a line in the Lines tab and every word from its grammar breakdown is added here.</div>'; return; }
   const match=w=>!q || (w.word+' '+w.reading+' '+(wShort(w)||'')+' '+(w.gloss||'')+' '+w.means.join(' ')+' #'+w.no).toLowerCase().includes(q);
   if(S.wview==='grid'){ renderWordGrid(src.slice().sort(so==='kana'?(a,b)=>(a.reading||a.word).localeCompare(b.reading||b.word,'ja'):so==='seen'?(a,b)=>b.inst.length-a.inst.length||a.rank-b.rank:(a,b)=>a.rank-b.rank||a.i-b.i),match,LOAN,so==='first'); return; }
   let ws=src.filter(w=>!q || (w.word+' '+w.reading+' '+(wShort(w)||'')+' '+(w.gloss||'')+' '+w.means.join(' ')+' #'+w.no).toLowerCase().includes(q));
@@ -375,28 +598,30 @@ function renderWords(keep){
 /* the grid's cells: in study order, words of your episodes you haven't learned yet are shown as previews inside their episode */
 function wordItems(ws,loan,byEp){ const rank=S._wc.rank; let items=ws.map(e=>({e,k:e.rank}));
   if(byEp && !loan && S.wpend){ [...S.wpend.values()].forEach(e=>{ if(isLoan(e.word) || S.excl.has(e.src.gid) || !rank.has(e.src.gid)) return; items.push({e,g:true,k:wKey(e)}); });
+    (S.jitenFutureItems||[]).forEach(x=>{ if(!S.excl.has(x.e.src.gid) && rank.has(x.e.src.gid)) items.push(x); });
     items.sort((a,b)=>a.k-b.k); }
   return items; }
-/* words as a map: cards 5:1, 20 per block (2 columns × 10 rows, filled top to bottom, then left to right), 25 blocks per 500-word square */
+/* words as a map: cards 5:1, 16 per block (4 columns × 4 rows), 25 blocks per 400-word square */
 function renderWordGrid(ws,match,loan,byEp){
   view.dataset.gid='';
-  /* squares of 25 blocks; a block is 20 words in 2 columns × 10 rows with a status bar on top; 5, 3 or 2 blocks to a row, or two 5-block squares side by side */
-  const two=S.wsq===1000, bpr=S.wsq===3?3:S.wsq===2?2:5, BS=20, SQ=500;
+  /* squares of 25 blocks; a block is 16 words in 4 columns × 4 rows with a status bar on top */
+  const two=S.wsq===1000, bpr=S.wsq===3?3:S.wsq===2?2:5, BS=WORD_BLOCK, SQ=WORD_SQUARE;
   const rank=S._wc.rank, items=wordItems(ws,loan,byEp), WB=!loan && byEp, bl=WB?wbBlocks():[], sel=new Set(S.lxsel||[]);
   const nPrev=items.filter(x=>x.g && !wbKnown(x.e.word)).length;
   const cell=(it,pos,lab)=>{ const e=it.e, ep=byEp?rank.get(e.src.gid):-1, n=[...e.word].reduce((a,ch)=>a+(/[\x00-\xff]/.test(ch)?0.6:1),0), st=WB?wbSt(e.word):{}, pv=it.g && !st.k;
-    const at=' data-e="'+(ep==null?-1:ep)+'"'+pos+(lab?' data-lab="'+escA(lab)+'"':'')+' title="'+escA((pv?'Not learned yet · ':'')+(st.hj?'Hard · ':'')+(st.he?'Hard reading the English · ':'')+(e.reading?e.reading+' · ':'')+(e.gloss||(e.means&&e.means[0])||''))+'"';
-    const sp='<span lang="ja" style="--n:'+n.toFixed(1)+'">'+esc(e.word)+'</span>';
+    const jk=e.jitenId!=null&&e.jitenReadingIndex!=null?e.jitenId+'|'+e.jitenReadingIndex:'', jr=jitenRankLabel(e);
+    const at=' data-e="'+(ep==null?-1:ep)+'"'+pos+(lab?' data-lab="'+escA(lab)+'"':'')+(jk?' data-jrank="'+jk+'"':'')+' title="'+escA((pv?'Not learned yet · ':'')+(st.hj?'Hard · ':'')+(st.he?'Hard reading the English · ':'')+(e.reading?e.reading+' · ':'')+(e.gloss||(e.means&&e.means[0])||''))+'"';
+    const sp='<span lang="ja" style="--n:'+n.toFixed(1)+'">'+esc(e.word)+'</span>'+(e.no?'<span class="wno wlibno">#'+e.no+'</span>':'')+'<span class="wgrank" title="'+escA(jk?'Jiten rank '+(jr||'unavailable')+' · hover for media breakdown':'No exact Jiten entry resolved')+'">'+(jr?'JT #'+jr:'JT #—')+'</span>';
     const cls='wgc'+(S.permw.has(e.word)?' wgperm':S.easyw.has(e.word)?' wgeasy':pv?' wgh':'')+(st.hj?' wghj':'')+(st.he?' wghe':'')+(match(e)?'':' dim');
-    return it.g ? '<button class="'+cls+'" data-pw="'+escA(e.word)+'"'+at+'>'+sp+'</button>' : '<button class="'+cls+'" data-ws="'+(loan?'l':'w')+'" data-wi="'+e.i+'"'+at+'>'+sp+'</button>'; };
-  let h='<div class="kf" style="padding:6px 0">'+ws.length+(loan?' loanwords':' words')+(nPrev?' · '+nPrev+' not learned yet from your episodes (purple)':'')+' · tap a word to open it'+(WB?', a block’s bar to pick the block':'')+'</div><div class="bigs'+(two?' two':'')+(S.fullw?' bleed':'')+'">';
+    return it.jiten ? '<button class="'+cls+'" data-pw="'+escA(e.word)+'" data-pwid="'+e.jitenId+'"'+at+'>'+sp+'</button>' : it.g ? '<button class="'+cls+'" data-pw="'+escA(e.word)+'"'+at+'>'+sp+'</button>' : '<button class="'+cls+'" data-ws="'+(loan?'l':'w')+'" data-wi="'+e.i+'"'+at+'>'+sp+'</button>'; };
+  let h='<div class="kf" style="padding:6px 0">'+items.length+(loan?' loanwords':' words')+(nPrev?' · '+nPrev+' not learned yet from your episodes (purple)':'')+' · tap a word to open it'+(WB?', a block’s bar to pick the block':'')+'</div><div class="bigs'+(two?' two':'')+(S.fullw?' bleed':'')+'">';
   for(let b=0;b<items.length;b+=SQ){
     const ch=items.slice(b,b+SQ), nl=ch.filter(x=>!x.g || (WB && wbKnown(x.e.word))).length;
     h+='<section class="big"><div class="bigcap">Square '+(b/SQ+1)+' · '+nl+' learned'+(ch.length>nl?' · '+(ch.length-nl)+' to come':'')+'</div><div class="bw"><div class="wbig" style="--bpr:'+bpr+'">';
     /* always a full square of 25 blocks: places for words still to come are drawn empty */
     let prev=null;
     for(let k=0;k<SQ;k+=BS){ const bi=k/BS, B=b/BS+bi, br=Math.floor(bi/bpr), bc=bi%bpr; let inner='';
-      for(let j=0;j<BS;j++){ const it=ch[k+j], pos=' data-gc="'+(bc*2+Math.floor(j/10))+'" data-gr="'+(br*10+(j%10))+'"';
+      for(let j=0;j<BS;j++){ const it=ch[k+j], pos=' data-gc="'+(bc*4+Math.floor(j/4))+'" data-gr="'+(br*4+(j%4))+'"';
         if(!it){ inner+='<i class="wge" data-e="-1"'+pos+'></i>'; continue; }
         const gid=it.e.src.gid, lab=byEp && gid!==prev ? ((meta(gid)||{}).short||gid) : ''; prev=gid; inner+=cell(it,pos,lab); }
       const kb=WB&&bl[B];
@@ -425,11 +650,11 @@ function wgSeams(){
     for(let c=0;c<=nc;c++) X[c]= c===0?L[0]-1.5 : c===nc?R[nc-1]+1.5 : (R[c-1]+L[c])/2;
     /* between rows of blocks the line runs above the next block's status bar */
     const sH=((big.querySelector('.wbs')||{}).offsetHeight||0)+3;
-    for(let r=0;r<=nr;r++) Y[r]= r===0?T[0]-sH-1.5 : r===nr?Bo[nr-1]+1.5 : r%10===0?(Bo[r-1]+T[r]-sH)/2 : (Bo[r-1]+T[r])/2;
+    for(let r=0;r<=nr;r++) Y[r]= r===0?T[0]-sH-1.5 : r===nr?Bo[nr-1]+1.5 : r%4===0?(Bo[r-1]+T[r]-sH)/2 : (Bo[r-1]+T[r])/2;
     const ep=(r,c)=>{ const v=G.get(r*100+c); return v==null||c<0||c>=nc?-1:v; }, FR={}, LR={};
-    G.forEach((e,key)=>{ if(e<0) return; const br=Math.floor(Math.floor(key/100)/10); if(!(e in FR)||br<FR[e]) FR[e]=br; if(!(e in LR)||br>LR[e]) LR[e]=br; });
+    G.forEach((e,key)=>{ if(e<0) return; const br=Math.floor(Math.floor(key/100)/4); if(!(e in FR)||br<FR[e]) FR[e]=br; if(!(e in LR)||br>LR[e]) LR[e]=br; });
     let d=''; const f=v=>v.toFixed(1);
-    for(let r=0;r<nr;r++) for(let c=0;c<nc;c++){ const e=ep(r,c); if(e<0) continue; const br=Math.floor(r/10);
+    for(let r=0;r<nr;r++) for(let c=0;c<nc;c++){ const e=ep(r,c); if(e<0) continue; const br=Math.floor(r/4);
       if(ep(r-1,c)!==e) d+='M'+f(X[c])+' '+f(Y[r])+'H'+f(X[c+1]);
       if(ep(r+1,c)<0) d+='M'+f(X[c])+' '+f(Y[r+1])+'H'+f(X[c+1]);
       if((c>0 || br===FR[e]) && ep(r,c-1)!==e) d+='M'+f(X[c])+' '+f(Y[r])+'V'+f(Y[r+1]);
@@ -441,7 +666,7 @@ function wgSeams(){
   });
 }
 /* phones can enforce a minimum font size, so measure each word and shrink it with a transform until it fits its card */
-function fitWG(){ requestAnimationFrame(()=>view.querySelectorAll('.wgc span').forEach(s=>{ s.style.transform='translate(-50%,-50%)';
+function fitWG(){ requestAnimationFrame(()=>view.querySelectorAll('.wgc span[lang="ja"]').forEach(s=>{ s.style.transform='translate(-50%,-50%)';
   const cw=s.parentNode.clientWidth*0.9, ch=s.parentNode.clientHeight*0.9, w=s.offsetWidth, h=s.offsetHeight;
   const f=Math.min(1, w?cw/w:1, h?ch/h:1); if(f<1) s.style.transform='translate(-50%,-50%) scale('+f.toFixed(3)+')'; })); }
 function setPW(){ document.documentElement.style.setProperty('--pw',(document.documentElement.clientWidth-20)+'px'); }

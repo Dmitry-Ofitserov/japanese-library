@@ -48,7 +48,7 @@ function lineHTML(g,L,hit){
 /* "+N new words / +N new kanji": live while the line is unlearned, fixed once it is ticked */
 function freshKnown(){
   const w=new Set(), k=new Set();
-  S.index.groups.forEach(g=>{ const d=S.data.get(g.id); if(!d) return; const set=getLearned(g.id);
+  S.index.groups.forEach(g=>{ const d=S.data.get(g.id); if(!d || !d.lines) return; const set=getLearned(g.id);
     d.lines.forEach(L=>{ if(!set.has(L.n)) return;
       L.b.forEach(b=>wordsOf(b).forEach(x=>w.add(x.word)));
       const nt=nameTokens(L); L.tk.forEach((h,i)=>{ if(nt.has(i)) return; for(const ch of surf(h)) if(KJ.test(ch)) k.add(ch); }); }); });
@@ -102,18 +102,66 @@ function paintNew(){
 function fillEpSelect(){
   const sel = $('#epSel'), by = new Map();
   S.index.groups.forEach(g=>{ if(!by.has(g.series)) by.set(g.series,[]); by.get(g.series).push(g); });
-  sel.innerHTML = [...by].map(([s,gs])=>'<optgroup label="'+esc(s)+'">'+gs.map(g=>{ const [a,b]=counts(g.id); return '<option value="'+g.id+'">'+esc(g.title)+' · '+a+'/'+b+(nwTxt(g.id)?' · '+nwTxt(g.id):'')+(S.excl.has(g.id)?' · paused':'')+'</option>'; }).join('')+'</optgroup>').join('');
+  sel.innerHTML = [...by].map(([s,gs])=>'<optgroup label="'+esc(s)+'">'+gs.map(g=>{
+    if(g.kind==='vocab'){
+      const n=S.jitenNewBy&&S.jitenNewBy.has(g.id)?S.jitenNewBy.get(g.id):g.count;
+      return '<option value="'+escA(g.id)+'">'+esc(g.title)+' | '+g.count+' words | '+n+' new'+(S.excl.has(g.id)?' | paused':'')+'</option>';
+    }
+    const [a,b]=counts(g.id); return '<option value="'+escA(g.id)+'">'+esc(g.title)+' | '+a+'/'+b+(nwTxt(g.id)?' | '+nwTxt(g.id):'')+(S.excl.has(g.id)?' | paused':'')+'</option>';
+  }).join('')+'</optgroup>').join('');
   sel.value = S.ep;
 }
 function updateProgress(){
   if(!S.index) return; paintTabCounts();
-  if(S.ep){ const [a,b]=counts(S.ep); $('#progTxt').textContent = a+' of '+b+' learned'+(nwTxt(S.ep)?' · '+nwTxt(S.ep):''); $('#barFill').style.width = (b?100*a/b:0)+'%'; }
-  const o = $('#epSel option[value="'+S.ep+'"]'); if(o && S.ep){ const [a,b]=counts(S.ep); o.textContent = meta(S.ep).title+' · '+a+'/'+b+(nwTxt(S.ep)?' · '+nwTxt(S.ep):'')+(S.excl.has(S.ep)?' · paused':''); }
+  const g=S.ep&&meta(S.ep), bar=$('#barFill').parentElement;
+  if(g && g.kind==='vocab'){
+    const n=S.jitenNewBy&&S.jitenNewBy.has(g.id)?S.jitenNewBy.get(g.id):g.count;
+    const batch=S.jitenBatchStats&&g.batchId&&S.jitenBatchStats.get(g.batchId);
+    $('#progTxt').textContent=g.count+' unique Jiten words | '+(g.formCount||0)+' episode forms | '+n+' new in this order'+
+      (batch?' | Part total '+batch.uniqueWordCount+' unique / '+batch.newWordCount+' new':'');
+    bar.hidden=true;
+  }else if(g){
+    const [a,b]=counts(S.ep); $('#progTxt').textContent=a+' of '+b+' learned'+(nwTxt(S.ep)?' | '+nwTxt(S.ep):'');
+    $('#barFill').style.width=(b?100*a/b:0)+'%'; bar.hidden=false;
+  }
+  const o=$('#epSel option[value="'+S.ep+'"]');
+  if(o && g){
+    if(g.kind==='vocab'){
+      const n=S.jitenNewBy&&S.jitenNewBy.has(g.id)?S.jitenNewBy.get(g.id):g.count;
+      o.textContent=g.title+' | '+g.count+' words | '+n+' new'+(S.excl.has(g.id)?' | paused':'');
+    }else{
+      const [a,b]=counts(S.ep); o.textContent=g.title+' | '+a+'/'+b+(nwTxt(S.ep)?' | '+nwTxt(S.ep):'')+(S.excl.has(S.ep)?' | paused':'');
+    }
+  }
+}
+function jitenTextHtml(text){ return esc(String(text||'')).replace(/([^\[\]]+)\[([^\[\]]+)\]/g,'<ruby>$1<rt>$2</rt></ruby>'); }
+async function renderJitenVocab(g,d){
+  let catalog;
+  try{ catalog=await loadJitenEntryCatalog(g.seriesId); }
+  catch(e){ view.innerHTML='<div class="empty">Could not load Jiten word details. Reload and try again.</div>'; return; }
+  if(S.ep!==g.id || S.view!=='ep') return;
+  const batch=S.jitenBatchStats&&g.batchId&&S.jitenBatchStats.get(g.batchId), x=d.excludedWords||{};
+  const excluded=(x.name||0)+' names | '+(x['english-loan']||0)+' loan-filter matches';
+  const cards=(d.words||[]).map(w=>{
+    const entry=catalog.get(+w.wordId)||{forms:[],meanings:[]}, active=w.episodeForms||[];
+    const activeKeys=new Set(active.map(f=>f.readingIndex+'|'+f.text));
+    const more=(entry.forms||[]).filter(f=>!activeKeys.has(f.readingIndex+'|'+f.text));
+    return '<article class="jvcard"><div class="jvforms">'+active.map(f=>'<span class="jvform" lang="ja">'+jitenTextHtml(f.text)+'</span>').join('')+'</div>'+
+      '<div class="jvmean">'+(entry.meanings||[]).map(esc).join(' | ')+'</div>'+
+      (more.length?'<details class="jvmore"><summary>'+more.length+' other Jiten forms</summary><div>'+more.map(f=>'<span lang="ja">'+jitenTextHtml(f.text)+'</span>').join(' | ')+'</div></details>':'')+
+      '<small class="jvid">Jiten word '+w.wordId+'</small></article>';
+  }).join('');
+  view.dataset.gid=g.id;
+  view.innerHTML='<section class="jvdeck"><header class="jvsummary"><div><b>'+g.count+' unique Jiten words</b><span>'+g.formCount+' episode forms | '+excluded+' excluded</span></div>'+
+    '<div class="jvtotal">'+(batch?esc(batch.title)+' | '+batch.uniqueWordCount+' unique across episodes | '+batch.newWordCount+' new in this order':'Jiten vocabulary for this episode')+'</div></header>'+
+    '<div class="jvgrid">'+cards+'</div></section>';
 }
 async function renderEp(){
   const id = S.ep; view.innerHTML = '<div class="empty">Loading…</div>';
   let g; try{ g = await loadGroup(id); }catch(e){ view.innerHTML='<div class="empty">Could not load this episode. Check your connection and reload.</div>'; return; }
   if(S.ep!==id || S.view!=='ep') return;
+  if(g.kind==='vocab'){ $('#flt').hidden=true; $('#tFur').hidden=true; $('#tGram').hidden=true; $('#tTr').hidden=true; await renderJitenVocab(g,g); updateProgress(); return; }
+  $('#flt').hidden=false; $('#tFur').hidden=false; $('#tGram').hidden=false; $('#tTr').hidden=false;
   const set = getLearned(id);
   const lines = g.lines.filter(L => S.flt==='all' || (S.flt==='done'?set.has(L.n):!set.has(L.n)));
   view.dataset.gid = id;

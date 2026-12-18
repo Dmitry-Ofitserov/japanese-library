@@ -21,12 +21,12 @@ function stemOf(w){
 }
 function computeWordStats(){
   const order=groupOrder(), st=new Map();
-  order.forEach(g=>{ const d=S.data.get(g.id); if(!d) return; d.lines.forEach(L=>L.b.forEach(b=>wordsOf(b).forEach(x=>{
+  order.forEach(g=>{ const d=S.data.get(g.id); if(!d || !d.lines) return; d.lines.forEach(L=>L.b.forEach(b=>wordsOf(b).forEach(x=>{
     let e=st.get(x.word); if(!e){ const y=stemOf(x.word); e={s:y.s,end:y.end,forms:[],c:0,t:0}; st.set(x.word,e); }
     if(x.surf){ const f=normWord(x.surf); if(f && f!==e.s && !e.forms.includes(f)) e.forms.push(f); } }))); });
   const occ=wordOcc();
   st.forEach((e,w)=>{ const on=occ.get(w)||new Set();
-    order.forEach(g=>{ const set=getLearned(g.id), d=S.data.get(g.id); if(!d) return;
+    order.forEach(g=>{ const set=getLearned(g.id), d=S.data.get(g.id); if(!d || !d.lines) return;
       d.lines.forEach(L=>{ if(!L._n) return; if(findWord(L,null,e) || on.has(g.id+':'+L.n)){ e.t++; if(set.has(L.n)) e.c++; } }); }); });
   S.wst=st; S.wst0=st;
 }
@@ -70,6 +70,16 @@ function updateRuleCounts(){
     c.textContent = S.wst ? [...S.wst.values()].filter(e=>ruleHit({on:true,cmp:r.cmp,n:r.n},e.c)).length+' words' : '…';
   });
 }
+function episodeOrderRow(g,i,A){
+  const j=S.jitenVocabIndex && S.jitenVocabIndex.groups && S.jitenVocabIndex.groups[g.id];
+  const fresh=S.jitenNewBy && S.jitenNewBy.has(g.id)?S.jitenNewBy.get(g.id):(j?j.count:g.count);
+  const hasJiten=!!g.jitenDeckId || g.kind==='vocab';
+  const lines=g.kind==='vocab'?'':'<span class="rc">'+(g.count-getLearned(g.id).size)+' unlearned lines</span>';
+  const vocab=g.kind==='vocab'
+    ? '<span class="rc" data-jiten-group-count="'+escA(g.id)+'">'+fresh+' new · '+g.count+' total words</span>'
+    : (hasJiten?'<span class="rc" data-jiten-group-count="'+escA(g.id)+'">'+fresh+' new Jiten words</span>':'');
+  return '<div class="orow rule eprow"><span class="rb"><button data-a="eup" data-id="'+escA(g.id)+'" aria-label="Study earlier"'+(i?'':' disabled')+'>↑</button><button data-a="edown" data-id="'+escA(g.id)+'" aria-label="Study later"'+(i<A.length-1?'':' disabled')+'>↓</button></span><label>'+(g.kind==='notebook'?'':'<input type="checkbox" data-g="ep" data-id="'+escA(g.id)+'"'+(S.excl.has(g.id)?'':' checked')+'> ')+'<span><b>'+esc(g.series||g.title)+'</b>'+(g.series?' · '+esc(g.title):'')+' '+lines+' '+vocab+'</span></label></div>';
+}
 function renderOptions(){
   view.dataset.gid='';
   const h=S.hl;
@@ -85,7 +95,7 @@ function renderOptions(){
      '<span class="rb"><button data-a="up" aria-label="Move up"'+(i?'':' disabled')+'>↑</button><button data-a="down" aria-label="Move down"'+(i<h.rules.length-1?'':' disabled')+'>↓</button><button data-a="del" aria-label="Delete rule">Delete</button></span>'+
      '<span class="rc"></span></div>').join('')+'</div>'+
    '<div class="orow"><button class="btn" data-a="add">Add rule</button><button class="btn" data-a="reset">Reset to defaults</button></div>'+
-   '<h2>Episodes</h2><p class="hint">The list is your study order. The arrows move an episode; its words move with it in the word library and the word grid. Untick an episode you added but are not planning to learn for now. Its unlearned lines are then left out of the unlearned counts, the yellow kanji, the dark part of the progress bars, the time estimates and the grid previews.</p><div class="rules">'+groupOrder().map((g,i,A)=>'<div class="orow rule eprow"><span class="rb"><button data-a="eup" data-id="'+escA(g.id)+'" aria-label="Study earlier"'+(i?'':' disabled')+'>↑</button><button data-a="edown" data-id="'+escA(g.id)+'" aria-label="Study later"'+(i<A.length-1?'':' disabled')+'>↓</button></span><label>'+(g.kind==='notebook'?'':'<input type="checkbox" data-g="ep" data-id="'+escA(g.id)+'"'+(S.excl.has(g.id)?'':' checked')+'> ')+'<span><b>'+esc(g.series||g.title)+'</b>'+(g.series?' · '+esc(g.title):'')+' <span class="rc">'+(g.count-getLearned(g.id).size)+' unlearned lines</span></span></label></div>').join('')+'</div>'+
+   '<h2>Episodes</h2><p class="hint">The list is your study order. Arrows move episodes and Jiten word decks. New-word counts recalculate from Jiten word IDs in this order. Untick a group to leave it out of the active order.</p><div class="rules">'+groupOrder().map(episodeOrderRow).join('')+'</div>'+
    '<h2>Words progress bar</h2><p class="hint">Stage view fills the bar within the current stage. Full view always shows 0 → 12,000 with the stage ends marked. Either way the full bar flashes briefly after you learn something.</p><div class="orow"><select data-g="wscale" aria-label="Words bar scale" class="rsel"><option value="stage"'+(S.wfull?'':' selected')+'>Current stage</option><option value="full"'+(S.wfull?' selected':'')+'>Full bar, always</option></select></div>'+
    '<h2>Kanji map</h2><p class="hint">What turns a kanji green in the Kanji tab.</p><div class="orow"><select data-g="kmode" aria-label="Kanji learned rule" class="rsel"><option value="lines"'+(S.kmode==='lines'?' selected':'')+'>Appears in a learned line</option><option value="story"'+(S.kmode==='story'?' selected':'')+'>Has a story in my Excel list</option></select></div>'+
    '<h2>Kanji colouring</h2><p class="hint">Colours in the Kanji tab and its minimap. A learned kanji that is due for review takes the due colour first (and is drawn bigger); otherwise the first of your rules that matches colours it, counted by how many <b>learned words</b> contain the kanji. Learned kanji that match no rule stay green.</p>'+

@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Word review layout preview</title>
+<style>
+:root{color-scheme:dark;--bg:#141218;--surface:#1d1a23;--surface2:#24212c;--fg:#ece9f1;--muted:#9d97a8;--line:#302c39;--accent:#b7a3f5;--ok:#58cc02;--bad:#ed4245;--easy:#8fa3b8;--jp:"Zen Kaku Gothic New","Hiragino Sans","Yu Gothic","Meiryo","Noto Sans JP",sans-serif;--ui:"Hanken Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif;--mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace}
+*{box-sizing:border-box}html,body{margin:0;min-height:100%;background:var(--bg);color:var(--fg);font-family:var(--ui)}body{font-size:14px}.app{width:100%;padding-bottom:10px}
+.app-head{height:132px;padding:5px 14px 8px;background:var(--surface);border-bottom:1px solid var(--line);display:flex;flex-direction:column;justify-content:space-between}.topline{height:35px;display:flex;align-items:center;justify-content:space-between;gap:12px}.today{display:flex;align-items:center;gap:11px;color:var(--muted);font:11px/1.2 var(--mono)}.today-label{line-height:1.15;letter-spacing:.04em}.tiny-stat{display:flex;align-items:center;gap:4px}.tiny-stat b{color:var(--fg);font-size:12px}.tabs{display:flex;align-items:center;gap:5px}.tab{height:34px;min-width:37px;padding:0 9px;border:1px solid var(--line);border-radius:10px;background:var(--surface2);color:var(--muted);font:600 14px var(--ui);white-space:nowrap}.tab b{color:var(--fg);margin-left:5px}.tab.active{border-color:var(--accent);color:var(--accent)}.tab.active b{color:#f0444c}.meter{height:24px;display:grid;grid-template-columns:43px 1fr auto;align-items:center;gap:8px;font-size:11px}.meter-label{color:var(--muted);font:10px var(--mono);letter-spacing:.03em}.meter-title{color:var(--fg);font-weight:600}.track{height:8px;position:relative;border-radius:6px;background:#312d39;overflow:hidden}.track .seg{position:absolute;inset:0 auto 0 0;border-radius:6px;background:linear-gradient(90deg,#f3bd35 0 18%,#62cc07 18% 72%,#e74347 72%)}.track.kanji .seg{background:#a15be9}.meter-value{font:600 12px var(--mono);white-space:nowrap}.meter-value span{color:var(--muted);font-weight:400}
+.volume{height:46px;padding:8px 14px;display:flex;align-items:center;gap:12px;color:var(--muted);font-size:14px}.volbar{width:118px;height:7px;border-radius:5px;background:#393443;position:relative}.volbar:before{content:"";display:block;width:25%;height:100%;border-radius:5px;background:#baa1f6}.volknob{position:absolute;left:25%;top:50%;width:14px;height:14px;background:#baa1f6;border-radius:50%;transform:translate(-50%,-50%)}.volume small{font:12px var(--mono)}
+.session{padding:1px 14px 0}.playline{height:37px;display:flex;align-items:center;gap:9px}.leftcount{font:13px var(--mono);white-space:nowrap}.seek{height:6px;flex:1;background:#302c39;border-radius:5px}.session-btn{height:34px;width:40px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--muted);font-size:18px}.dot{display:inline-block;width:9px;height:9px;border-radius:2px;background:#555;margin-right:4px;vertical-align:-1px}
+.dot.green{background:#58cc02}
+.dot.yellow{background:#ffc600}
+.dot.red{background:#ed4245}
+
+.session-toolbar{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  flex-wrap:wrap;
+  gap:5px 12px;
+  min-height:32px;
+  margin:6px 0 7px;
+  color:var(--muted);
+}
+.volume-and-timing,.stats,.counts{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px}
+.volume{height:auto;flex:none;padding:0;gap:7px}
+.volbar{width:clamp(54px,9vw,100px)}
+.stats,.counts{font-size:11px}
+.stats span,.counts span{white-space:nowrap}
+.stats b{font:700 12px var(--mono);color:var(--fg)}
+.counts{margin-left:auto;justify-content:flex-end}
+.counts b{color:var(--fg);font-weight:600}
+
+.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:118px;gap:6px 14px}
+.word-card{
+  --button-size:24px;
+  --headline-size:22px;
+  --headline-height:40px;
+  --headline-baseline:34px;
+  display:grid;
+  container-type:inline-size;
+  min-width:0;
+  grid-template-columns:repeat(2,minmax(0,1fr)) var(--button-size);
+  grid-template-rows:var(--headline-height) minmax(min-content,1fr) minmax(0,auto);
+  gap:2px 8px;
+  padding:6px 8px;
+  border:1px solid var(--line);
+  border-radius:13px;
+  background:var(--surface);
+  overflow:hidden;
+}
+.word-card:last-child:nth-child(odd){grid-column:1/-1}
+.word-card.answered{border-color:#6cc79a}
+.headline{
+  display:flex;
+  align-items:baseline;
+  min-width:0;
+  grid-row:1;
+  font:700 var(--headline-size)/1.05 var(--ui);
+  white-space:nowrap;
+}
+/* A shared baseline leaves space above both headings for furigana. */
+.headline::before{content:"";flex:none;width:0;height:var(--headline-baseline)}
+.headline-text{flex:none}
+.jp{grid-column:1;font-family:var(--jp)}
+.jp ruby{ruby-position:over}
+.jp rt{font:.55em/1 var(--jp);font-weight:500;color:var(--fg)}
+.meta{
+  grid-column:1;
+  grid-row:2;
+  display:grid;
+  grid-template-columns:calc(6ch + 8px) max-content;
+  grid-auto-rows:calc(1.15em + 4px);
+  align-self:start;
+  justify-items:start;
+  gap:1px 4px;
+  font:10px/1.15 var(--mono);
+}
+.meta span{padding:1px 3px;border:1px solid var(--line);border-radius:4px;background:var(--surface2);color:var(--muted);white-space:nowrap}
+.meta .wno:empty{visibility:hidden}
+.meta .jrank{color:var(--accent)}
+.main-meaning{grid-column:2;color:var(--fg)}
+.other-meanings,.explanation{
+  display:-webkit-box;
+  -webkit-line-clamp:4;
+  -webkit-box-orient:vertical;
+  overflow:hidden;
+  overflow-wrap:anywhere;
+  font-size:12px;
+  line-height:1.15;
+}
+.other-meanings{grid-column:2;grid-row:2;contain:size;color:#c1bccb}
+.explanation{grid-column:1/3;grid-row:3;color:#bbb5c6}
+.explanation:empty{display:none}
+.answer-only{visibility:hidden}
+.word-card.answered .answer-only{visibility:visible}
+.actions{
+  grid-column:3;
+  grid-row:1/-1;
+  display:grid;
+  grid-template-columns:var(--button-size);
+  grid-template-rows:repeat(4,var(--button-size));
+  align-content:center;
+  justify-self:end;
+  gap:2px;
+}
+.action-button{
+  display:grid;
+  place-items:center;
+  width:var(--button-size);
+  height:var(--button-size);
+  padding:0;
+  border:1px solid var(--line);
+  border-radius:8px;
+  background:transparent;
+  color:var(--muted);
+  cursor:pointer;
+}
+.action-button svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.action-button:hover,.action-button:focus-visible{border-color:var(--accent);color:var(--fg)}
+.flag.on{border-color:var(--easy);color:var(--easy);background:#292833}
+.perm-icon{font:18px/1 var(--ui)}
+.grade.yes.on{background:#60c797;border-color:#60c797;color:white}
+.grade.no.on{background:var(--bad);border-color:var(--bad);color:white}
+
+.footer{min-height:38px;display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;margin-top:12px;color:var(--muted);font:12px var(--mono)}
+.next{height:32px;padding:0 14px;border:0;border-radius:8px;background:#69568f;color:#17122a;font:600 13px var(--ui)}
+.key{color:var(--fg);background:var(--surface2);border:1px solid var(--line);border-radius:3px;padding:1px 4px}
+
+@media(max-width:760px){
+  .app-head{height:120px;padding-inline:8px}
+  .topline{gap:4px}
+  .today{gap:5px;font-size:10px}
+  .tabs{gap:2px}
+  .tab{min-width:29px;height:30px;padding:0 4px;font-size:12px}
+  .meter{grid-template-columns:36px 1fr auto;gap:5px}
+  .meter-value{font-size:11px}
+  .session{padding-inline:8px}
+  .word-card{--headline-size:19px;--headline-height:35px;--headline-baseline:29px;column-gap:5px;padding:5px}
+}
+@media(max-width:520px){
+  .today-label,.meter-value span{display:none}
+  .tab{min-width:26px}
+  .cards{gap:6px}
+  .word-card{
+    --button-size:22px;
+    --headline-size:15px;
+    --headline-height:29px;
+    --headline-baseline:24px;
+  }
+  .other-meanings,.explanation{font-size:11px}
+  .meta{font-size:9px}
+  .action-button svg{width:15px;height:15px}
+  .footer{font-size:10px}
+}
+@container (max-width: 230px){
+  .meta{grid-template-columns:max-content}
+  .meta .wno{grid-row:1}
+  .meta .jrank{grid-row:2}
+  .explanation{-webkit-line-clamp:3}
+}
+</style>
+</head>
+<body>
+<main class="app">
+  <header class="app-head">
+    <div class="topline">
+      <div class="today"><span class="today-label">TODAY<br>7 DAYS</span><span class="tiny-stat">&#x25A1; <b>0</b><br>&#x25A1; <b>0</b></span><span class="tiny-stat">&#x3042; <b>0</b><br>&#x3042; <b>0</b></span><span class="tiny-stat">&#x5B57; <b>0</b><br>&#x5B57; <b>0</b></span></div>
+      <nav class="tabs"><span class="tab">&#x25A1; <b>617</b></span><span class="tab">&#x3042; <b>1113</b></span><span class="tab">&#x5B57; <b>632</b></span><span class="tab active">&#x21BB; <b>1027</b></span><span class="tab">&#x25A5;</span><span class="tab">&#x263C;</span></nav>
+    </div>
+    <div class="meter"><span class="meter-label">WORDS</span><div><div class="meter-title"><span style="color:#58cc02">N4 +3/8</span> &nbsp;&#xB7;&nbsp; -</div><div class="track"><i class="seg" style="width:52%"></i></div></div><span class="meter-value"><span style="color:#e6b84f">&#x25CF; 174</span> &nbsp;&#x25CF; 129 &nbsp;&#x25CF; 243 &nbsp;&#x25CF; 128 &nbsp;&#x25CF; 221 &nbsp;&#x25CB; 1294 &nbsp; <b>1113 / 1500</b></span></div>
+    <div class="meter"><span class="meter-label">KANJI</span><div><div class="meter-title">&#x203A; 2200 &nbsp;&#xB7;&nbsp; -</div><div class="track kanji"><i class="seg" style="width:22%"></i></div></div><span class="meter-value">&#x25CF; 6 &nbsp;&#x25CF; 10 &nbsp;&#x25CF; 3 &nbsp;&#x25CF; 49 &nbsp;&#x25CB; 781 &nbsp; <b>632 / 3000</b></span></div>
+  </header>
+  <section class="session">
+    <div class="session-toolbar">
+      <div class="volume-and-timing">
+        <div class="volume"><span>Volume</span><span class="volbar"><i class="volknob"></i></span><small>25%</small></div>
+        <div class="stats"><span>&#x25F4; <b>0:13</b></span><span>per word <b>8.67 s</b></span><span>last 50 <b>0.00 s</b></span><span>left <b>32:04</b></span></div>
+      </div>
+      <div class="counts"><span><i class="dot green"></i><b>0</b> remembered</span><span><i class="dot yellow"></i><b>0</b> after a miss</span><span><i class="dot red"></i><b>0</b> coming back</span><span><i class="dot"></i><b>223</b> not seen</span></div>
+    </div>
+    <div class="playline"><span class="leftcount">222 left</span><div class="seek"></div><button class="session-btn" aria-label="Voice">&#x266B;</button><button class="session-btn" aria-label="Stop">&#x25A1;</button></div>
+    <section class="cards" id="cards" aria-label="Ten sample word review cards"></section>
+    <footer class="footer"><button class="next">&#x2193; &nbsp;Next 10 &nbsp; &#x2191; / &#x2193;</button><span><b class="key">&#x2191;</b> yes &nbsp; <b class="key">&#x2193;</b> no</span><span><b class="key">&#x2190;</b> <b class="key">&#x2192;</b> change the one before to no / yes</span></footer>
+  </section>
+</main>
+<script>
+const samples=[
+  {jp:'<ruby>&#x58F2;<rt>&#x3046;</rt></ruby>&#x308B',entry:993,rank:783,main:'sell',other:'trade for money &#xB7; betray &#xB7; sell out',description:'Sell goods; with a person or cause as object, betray or sell out.',answered:true,grade:'yes'},
+  {jp:'&#x306A;&#x3051;&#x308C;&#x3070;&#x306A;&#x308A;&#x307E;&#x305B;&#x3093;',rank:7691,main:'must',other:'have to &#xB7; should &#xB7; ought to',description:'Replace the final nai of a negative verb with this polite ending to say the action is required.',answered:true,grade:'yes'},
+  {jp:'<ruby>&#x6B62;<rt>&#x3068;</rt></ruby>&#x307E;&#x308B',entry:778,rank:549,main:'come to a halt',other:'stop &#xB7; cease &#xB7; be suspended &#xB7; perch',description:'Stop by itself; &#x6B62;&#x3081;&#x308B means to stop something else.'},
+  {jp:'<ruby>&#x7F6A;<rt>&#x3064;&#x307F;</rt></ruby>',entry:1141,rank:1339,main:'wrongdoing',other:'crime &#xB7; sin &#xB7; fault &#xB7; culpability',description:'A blameworthy act: legal crime, moral sin, or personal fault.'},
+  {jp:'<ruby>&#x8E74;<rt>&#x3051;</rt></ruby>&#x308B',entry:1026,rank:2719,main:'kick',other:'strike with the foot &#xB7; reject &#xB7; refuse',description:'Kick physically; in a dispute, reject something decisively.'},
+  {jp:'<ruby>&#x611F;<rt>&#x304B;&#x3093;</rt></ruby>&#x3058;&#x308B',entry:748,rank:277,main:'sense',other:'feel &#xB7; perceive &#xB7; experience',description:'Perceive or feel something, including an emotional response.'},
+  {jp:'<ruby>&#x4ECA;<rt>&#x3044;&#x307E;</rt></ruby>&#x307E;&#x3067',entry:1125,rank:399,main:'until now',other:'so far &#xB7; up to the present',description:'From an earlier point through now; not "from now on."'},
+  {jp:'<ruby>&#x5FC3;<rt>&#x3057;&#x3093;</rt></ruby><ruby>&#x914D;<rt>&#x3071;&#x3044;</rt></ruby>',entry:260,rank:200,main:'concern',other:'worry &#xB7; anxiety &#xB7; uneasiness',description:'A worried state or caring concern; &#x5FC3;&#x914D;&#x3059;&#x308B means to worry.'},
+  {jp:'<ruby>&#x8D77;<rt>&#x304A;</rt></ruby>&#x3053;&#x308B',entry:1277,rank:741,main:'occur',other:'happen &#xB7; take place',description:'An event happens by itself; &#x8D77;&#x3053;&#x3059 means to cause it.'},
+  {jp:'<ruby>&#x4EF2;<rt>&#x306A;&#x304B;</rt></ruby><ruby>&#x9593;<rt>&#x307E;</rt></ruby>',entry:1031,rank:576,main:'comrade',other:'companion &#xB7; ally &#xB7; fellow',description:'A member of the same group or cause; closeness is not required.'}
+];
+const leaf='<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 15.5c5.5 0 11-4.5 11-11-6.5 0-11 5.5-11 11z"/><path d="M4.5 15.5l6-6"/></svg>';
+const check='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"/></svg>',cross='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>';
+const cards = document.querySelector('#cards');
+cards.innerHTML=samples.map(word=>`
+  <article class="word-card${word.answered?' answered':''}" data-card>
+    <div class="headline jp" lang="ja"><span class="headline-text">${word.jp}</span></div>
+    <div class="headline main-meaning answer-only"><span class="headline-text">${word.main}</span></div>
+    <div class="meta answer-only">
+      <span class="wno">${word.entry ? '#' + word.entry : ''}</span>
+      <span class="jrank">JT #${word.rank}</span>
+    </div>
+    <div class="other-meanings answer-only">${word.other}</div>
+    <div class="explanation answer-only">${word.description}</div>
+    <div class="actions">
+      <button class="action-button flag perm-icon${word.permanent?' on':''}" data-flag="permanent" aria-label="Permanent" title="Permanent">&#x221E;</button>
+      <button class="action-button flag${word.easy?' on':''}" data-flag="easy" aria-label="Easy" title="Easy">${leaf}</button>
+      <button class="action-button grade yes${word.grade==='yes'?' on':''}" data-grade="yes" aria-label="Remembered" title="Remembered">${check}</button>
+      <button class="action-button grade no${word.grade==='no'?' on':''}" data-grade="no" aria-label="Not remembered" title="Not remembered">${cross}</button>
+    </div>
+  </article>`).join('');
+
+function fitHeadline(headline) {
+  const text = headline.querySelector('.headline-text');
+  text.style.removeProperty('font-size');
+  const available = headline.getBoundingClientRect().width;
+  if (text.getBoundingClientRect().width <= available) return;
+
+  // Measure the rendered text, including any furigana, at each candidate size.
+  const normalSize = parseFloat(getComputedStyle(headline).fontSize);
+  let min = 0;
+  let max = normalSize;
+  while (max - min > 0.125) {
+    const size = (min + max) / 2;
+    text.style.fontSize = size + 'px';
+    if (text.getBoundingClientRect().width <= available) min = size;
+    else max = size;
+  }
+  text.style.fontSize = min + 'px';
+}
+
+const headlines = cards.querySelectorAll('.headline');
+const fitHeadlines = () => headlines.forEach(fitHeadline);
+const headlineObserver = new ResizeObserver(entries => entries.forEach(({target}) => fitHeadline(target)));
+headlines.forEach(headline => headlineObserver.observe(headline));
+fitHeadlines();
+document.fonts.ready.then(fitHeadlines);
+
+document.addEventListener('click',event=>{
+  const grade=event.target.closest('[data-grade]');
+  if(grade){const card=grade.closest('[data-card]');card.classList.add('answered');card.querySelectorAll('[data-grade]').forEach(button=>button.classList.toggle('on',button===grade));return;}
+  const flag=event.target.closest('[data-flag]');
+  if(flag){const card=flag.closest('[data-card]'),other=card.querySelector('[data-flag="'+(flag.dataset.flag==='easy'?'permanent':'easy')+'"]'),on=!flag.classList.contains('on');flag.classList.toggle('on',on);if(on)other.classList.remove('on');}
+});
+</script>
+</body>
+</html>
