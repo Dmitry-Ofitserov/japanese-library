@@ -17,7 +17,9 @@ var FIREBASE_CONFIG = {
    Production (99helpers free plan is too small for the audio): your Cloudflare R2 bucket,
    e.g. 'https://pub-xxxxxxxxxxxx.r2.dev/audio/' — trailing slash required. */
 const AUDIO_BASE = 'data/audio/';
-/* Words are reviewed in blocks that fill a 5 × 5 word square. */
+/* A square holds 25 blocks. Each block has two columns of eight words. */
 const WORD_BLOCK = 16;
+const WORD_BLOCK_COLS = 2;
+const WORD_BLOCK_ROWS = WORD_BLOCK / WORD_BLOCK_COLS;
 const WORD_SQUARE = 400;
 const JITEN_API_BASE = 'https://api.jiten.moe/api';

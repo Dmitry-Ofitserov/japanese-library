@@ -601,10 +601,10 @@ function wordItems(ws,loan,byEp){ const rank=S._wc.rank; let items=ws.map(e=>({e
     (S.jitenFutureItems||[]).forEach(x=>{ if(!S.excl.has(x.e.src.gid) && rank.has(x.e.src.gid)) items.push(x); });
     items.sort((a,b)=>a.k-b.k); }
   return items; }
-/* words as a map: cards 5:1, 16 per block (4 columns × 4 rows), 25 blocks per 400-word square */
+/* Words as a map: 16 words per block, 25 blocks per 400-word square. */
 function renderWordGrid(ws,match,loan,byEp){
   view.dataset.gid='';
-  /* squares of 25 blocks; a block is 16 words in 4 columns × 4 rows with a status bar on top */
+  /* Fill each 2 × 8 block down the left column, then down the right. */
   const two=S.wsq===1000, bpr=S.wsq===3?3:S.wsq===2?2:5, BS=WORD_BLOCK, SQ=WORD_SQUARE;
   const rank=S._wc.rank, items=wordItems(ws,loan,byEp), WB=!loan && byEp, bl=WB?wbBlocks():[], sel=new Set(S.lxsel||[]);
   const nPrev=items.filter(x=>x.g && !wbKnown(x.e.word)).length;
@@ -621,7 +621,7 @@ function renderWordGrid(ws,match,loan,byEp){
     /* always a full square of 25 blocks: places for words still to come are drawn empty */
     let prev=null;
     for(let k=0;k<SQ;k+=BS){ const bi=k/BS, B=b/BS+bi, br=Math.floor(bi/bpr), bc=bi%bpr; let inner='';
-      for(let j=0;j<BS;j++){ const it=ch[k+j], pos=' data-gc="'+(bc*4+Math.floor(j/4))+'" data-gr="'+(br*4+(j%4))+'"';
+      for(let j=0;j<BS;j++){ const it=ch[k+j], pos=' data-gc="'+(bc*WORD_BLOCK_COLS+Math.floor(j/WORD_BLOCK_ROWS))+'" data-gr="'+(br*WORD_BLOCK_ROWS+(j%WORD_BLOCK_ROWS))+'"';
         if(!it){ inner+='<i class="wge" data-e="-1"'+pos+'></i>'; continue; }
         const gid=it.e.src.gid, lab=byEp && gid!==prev ? ((meta(gid)||{}).short||gid) : ''; prev=gid; inner+=cell(it,pos,lab); }
       const kb=WB&&bl[B];
@@ -650,11 +650,11 @@ function wgSeams(){
     for(let c=0;c<=nc;c++) X[c]= c===0?L[0]-1.5 : c===nc?R[nc-1]+1.5 : (R[c-1]+L[c])/2;
     /* between rows of blocks the line runs above the next block's status bar */
     const sH=((big.querySelector('.wbs')||{}).offsetHeight||0)+3;
-    for(let r=0;r<=nr;r++) Y[r]= r===0?T[0]-sH-1.5 : r===nr?Bo[nr-1]+1.5 : r%4===0?(Bo[r-1]+T[r]-sH)/2 : (Bo[r-1]+T[r])/2;
+    for(let r=0;r<=nr;r++) Y[r]= r===0?T[0]-sH-1.5 : r===nr?Bo[nr-1]+1.5 : r%WORD_BLOCK_ROWS===0?(Bo[r-1]+T[r]-sH)/2 : (Bo[r-1]+T[r])/2;
     const ep=(r,c)=>{ const v=G.get(r*100+c); return v==null||c<0||c>=nc?-1:v; }, FR={}, LR={};
-    G.forEach((e,key)=>{ if(e<0) return; const br=Math.floor(Math.floor(key/100)/4); if(!(e in FR)||br<FR[e]) FR[e]=br; if(!(e in LR)||br>LR[e]) LR[e]=br; });
+    G.forEach((e,key)=>{ if(e<0) return; const br=Math.floor(Math.floor(key/100)/WORD_BLOCK_ROWS); if(!(e in FR)||br<FR[e]) FR[e]=br; if(!(e in LR)||br>LR[e]) LR[e]=br; });
     let d=''; const f=v=>v.toFixed(1);
-    for(let r=0;r<nr;r++) for(let c=0;c<nc;c++){ const e=ep(r,c); if(e<0) continue; const br=Math.floor(r/4);
+    for(let r=0;r<nr;r++) for(let c=0;c<nc;c++){ const e=ep(r,c); if(e<0) continue; const br=Math.floor(r/WORD_BLOCK_ROWS);
       if(ep(r-1,c)!==e) d+='M'+f(X[c])+' '+f(Y[r])+'H'+f(X[c+1]);
       if(ep(r+1,c)<0) d+='M'+f(X[c])+' '+f(Y[r+1])+'H'+f(X[c+1]);
       if((c>0 || br===FR[e]) && ep(r,c-1)!==e) d+='M'+f(X[c])+' '+f(Y[r])+'V'+f(Y[r+1]);

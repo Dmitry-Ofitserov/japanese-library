@@ -146,7 +146,7 @@ function wbMiniHTML(items,bl,sel){
 let wbHold=0, wbQuick=0;
 function wbMiniShow(c){
   const B=+c.dataset.mb, k=wbBlocks()[B]; if(!k) return;
-  /* the same markup as a block of the words grid — status bar + 4×4 cells — minus the episode label */
+  /* The same 2 × 8 layout as the words grid, with translations in the tooltip. */
   const cells=k.ch.map(it=>{ const e=it.e, st=wbSt(e.word), pv=it.g && !st.k;
     const n=[...e.word].reduce((a,ch)=>a+(/[\x00-\xff]/.test(ch)?0.6:1),0);
     const cls='wgc'+(S.permw.has(e.word)?' wgperm':S.easyw.has(e.word)?' wceasy':pv?' wgh':'')+(st.hj?' wghj':'')+(st.he?' wghe':'');

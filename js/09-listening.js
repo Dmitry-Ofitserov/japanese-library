@@ -351,6 +351,19 @@ function lxPaintTime(){ const t=$('#lxT'); if(t) t.textContent=lxClock(LX.el)+(L
   const bt=$('#lbar .lbt'); if(bt) bt.textContent=lxClock(LX.el); lxPaintTotals(); }
 function lxPaintTotals(){ const e=$('#lxTot'); if(e) e.innerHTML=lxTotHTML(); }
 function lxTotHTML(){ return '<span>Listening</span><b>'+lxHM(S.lxtot)+'</b><small>total</small><b>'+lxHM(S.lxday[lxToday()]||0)+'</b><small>today</small>'; }
+function lxSetGridHTML(words){
+  let html='';
+  for(let i=0;i<words.length;i+=WORD_BLOCK){
+    const block=words.slice(i,i+WORD_BLOCK);
+    const rows=Math.ceil(block.length/WORD_BLOCK_COLS);
+    const cells=block.map(([word,group])=>{
+      const skipped=word.skip?' title="Skipped in this session"':'';
+      return '<span class="lxgw'+(word.skip?' lxskip':'')+'" lang="ja" data-k="'+word.k+'" data-g="'+group+'" style="--len:'+Math.max(3,[...word.w].length)+'"'+skipped+'>'+esc(word.w)+'</span>';
+    }).join('');
+    html+='<div class="lxset-grid" style="--rows:'+rows+'">'+cells+'</div>';
+  }
+  return html;
+}
 function lxPaint(){
   const s=LX.on?LX.steps[LX.i]:null, je=S.lxs.dir==='je';
   const w=s&&s.t==='w'?s.x:null;
@@ -363,15 +376,18 @@ function lxPaint(){
     const showA = !!w, showB = !!w && LX.phase>=1;
     $('#lxW').textContent=w?w.w:''; $('#lxR').textContent=w&&w.r&&w.r!==w.w?w.r:''; $('#lxE').textContent=w?w.en:'';
     $('#lxW').classList.toggle('lxh',!(je?showA:showB)); $('#lxR').classList.toggle('lxh',!(je?showA:showB)); $('#lxE').classList.toggle('lxh',!(je?showB:showA));
-    /* the set being played, laid out as columns of 10, top to bottom, then left to right; the current group and word are marked */
+    /* Show the current set in two columns, in study order, and mark the active group and word. */
     let ref=s; if(s && s.t!=='w') for(let k=LX.i+1;k<LX.steps.length;k++) if(LX.steps[k].t==='w'){ ref=LX.steps[k]; break; }
     const box=$('#lxSet');
     if(box && ref && ref.t==='w'){
       const all=ref.si<0, sts=all?LX.steps.sets:[LX.steps.sets[ref.si]].filter(Boolean), key=all?'all':ref.pair?'pair-'+ref.si+'-'+ref.pairIndex:ref.si;
       if(box.dataset.k!==String(key)){ box.dataset.k=key;
-        const ws=ref.pair?ref.pairWords.filter(x=>!x.skip).map(x=>[x,-1]):[].concat(...sts.map(t=>{ const gm=new Map(); t.gr.forEach((g,gi)=>g.forEach(x=>gm.set(x,gi))); return t.full.map(x=>[x,gm.has(x)?gm.get(x):-1]); })), cols=Math.ceil(ws.length/10);
-        box.style.setProperty('--cols',cols); box.style.setProperty('--rows',Math.min(10,ws.length));
-        box.innerHTML=ws.map(([x,gi])=>'<span class="lxgw'+(x.skip?' lxskip':'')+'" lang="ja" data-k="'+x.k+'" data-g="'+gi+'" style="--len:'+Math.max(3,[...x.w].length)+'"'+(x.skip?' title="Permanently learned · skipped"':'')+'>'+esc(x.w)+'</span>').join(''); }
+        const ws=ref.pair?ref.pairWords.filter(x=>!x.skip).map(x=>[x,-1]):sts.flatMap(set=>{
+          const groups=new Map();
+          set.gr.forEach((words,group)=>words.forEach(word=>groups.set(word,group)));
+          return set.full.map(word=>[word,groups.get(word)??-1]);
+        });
+        box.innerHTML=lxSetGridHTML(ws); }
       const mix=ref.gi<0; box.classList.toggle('mix',mix);
       box.querySelectorAll('.lxgw').forEach(e=>{ e.classList.toggle('cur',!mix && +e.dataset.g===ref.gi); e.classList.toggle('now',!!w && +e.dataset.k===w.k); });
     } else if(box){ box.innerHTML=''; box.dataset.k=''; }
