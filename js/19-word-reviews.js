@@ -147,7 +147,7 @@ function rgCell(it,k,positions){
   const e=c.w;
   const japanese=kanji?esc(c.k.k):furi(e.word,e.reading);
   const english=kanji?c.k.kw||'—':lxEn(e);
-  const mnemonic=kanji?(c.k.k.story||'No mnemonic yet.'):'';
+  const mnemonic=kanji?(c.k.story||'No mnemonic yet.'):'';
   const st=wbSt(ridOf(c)), hard=forward?st.hj:st.he;
   const tag=[hard?'hard':'',it.first?'':'again'].filter(Boolean).join(' · ');
   const detail=kanji?null:rgWordDetails(e,english);
@@ -163,7 +163,7 @@ function rgCell(it,k,positions){
     (tag?'<span class="rgtag">'+tag+'</span>':'')+
     (detail?.alternatives?'<div class="rgdict rga" title="'+escA(detail.alternatives)+'">'+esc(detail.alternatives)+'</div>':'')+
     (detail?'<div class="rgdesc rga" tabindex="0" aria-label="Description" title="'+escA(detail.usage)+'">'+esc(detail.usage)+'</div>':'')+
-    (kanji?'<div class="rgkmn rga'+(mnemonic.length>150?' compact':'')+'">'+esc(mnemonic)+'</div>':'')+
+    (kanji?'<div class="rgkmn rga">'+esc(mnemonic)+'</div>':'')+
     '<div class="rgbt">'+button('p','Long-term: reviewed once every six block rounds','∞')+button('e','Easy: reviewed every other block round',ICO_EASY)+
     button('y','Remembered',RVI.yes)+button('n','Forgot',RVI.no)+'</div></div>';
 }
@@ -204,6 +204,7 @@ function rgRender(){
     '<div class="rgfoot"><button class="btn pri rgnext" data-a="rg-next" disabled>'+RVI.yes.replace('<path d="M5 12.5l4.5 4.5L19 7"/>','<path d="M12 4.5v14M6 13l6 6 6-6"/>')+'<span>'+(s.q.length?'Next '+Math.min(rgSize(),s.q.length):'Finish')+'</span><kbd>↑ / ↓</kbd></button>'+
       '<span class="rgkeys"><kbd>↑</kbd> yes <kbd>↓</kbd> no <kbd>←</kbd> <kbd>→</kbd> change last answer: forgot ↔ remembered ↔ easy ↔ permanent</span></div></section>';
   view.querySelectorAll('.rghl').forEach(heading=>rgResize.observe(heading));
+  view.querySelectorAll('.rgkmn').forEach(el=>{ if(el.scrollHeight>el.clientHeight+1) el.classList.add('compact'); });
   rgFitHeadings();
   rgPaint(true);
   if(s.playFirst){ s.playFirst=false;
