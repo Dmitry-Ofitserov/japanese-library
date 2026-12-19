@@ -35,7 +35,7 @@
   }
   const SIZE={W:WORD_BLOCK, K:KBS};
   /* the review-record key of an item: words use their id, kanji 'K|<kanji>' */
-  const ridOf=(kind,x)=>kind==='K'?'K|'+x.k:x.word;
+  const ridOf=(kind,x)=>kind==='K'?'K|'+x.k:studyWordId(x);
   const itemHTML=(kind,x)=>kind==='K'
     ? '<b>#'+x.frame+' '+esc(x.k)+'</b> ('+esc(x.kw||'—')+')'
     : '<b>'+esc(x.word)+'</b> ('+esc(x.reading||'')+')';
@@ -81,7 +81,7 @@
   }
   function fixK(out){
     const d=deck(); let n=0;
-    d.forEach(e=>{ const st=S.wb.get(e.word); if(st && (st.v>0||st.lc) && !st.k){ st.k=1; st.u=Date.now(); wbSave(e.word, st); n++; } });
+    d.forEach(e=>{ const id=studyWordId(e), st=S.wb.get(id); if(st && (st.v>0||st.lc) && !st.k){ st.k=1; st.u=Date.now(); wbSave(id, st); n++; } });
     out.textContent='known-flag set on '+n+' words with review history. Reload the app tab to see the effect.';
   }
 })();

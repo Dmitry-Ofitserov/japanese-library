@@ -117,6 +117,8 @@ async function derive(){
 /* order of the word library: episodes in study order, inside each the order words first appear in that episode */
 function wKey(e){ const r=S._wc.rank.get(e.src.gid), sq=S.wseq&&S.wseq.get(e.src.gid), q=sq&&sq.get(e.word); return (r==null?999:r)*1e6+(q==null?(e.src.n||0):q); }
 function jitenBare(text){ return String(text||'').replace(/\[[^\]]*\]/g,'').trim(); }
+const studyWordId=e=>e.studyId||e.word;
+const studyWordLabel=id=>id.startsWith('J|')?(S.jitenFutureById?.get(+id.slice(2))?.word||id):id;
 function jitenReading(text){
   text=String(text||'');
   if(/\[[^\]]+\]/.test(text)) return toHira(text.replace(/([^\[\]]+)\[([^\[\]]+)\]/g,'$2').replace(/[\[\]]/g,''));
@@ -160,6 +162,11 @@ function buildJitenFutureItems(order,rank,words,loans,pend){
     e.jitenId=hit.id; e.jitenReadingIndex=hit.form.readingIndex; e.jitenRank=hit.form.frequencyRank;
   });
   const coveredIds=new Set();
+  const legacySpellings=new Set([...words,...loans,...pend.values()].map(e=>e.word));
+  const spellingCounts=new Map();
+  for(const [primary] of entryForms.values()){
+    if(primary) spellingCounts.set(primary.bare,(spellingCounts.get(primary.bare)||0)+1);
+  }
   [...words,...loans,...pend.values()].filter(e=>!S.excl.has(e.src.gid)).forEach(e=>{
     const surface=normWord(e.word), reading=normWord(toHira(e.reading||''));
     const exact=aliasIds.get(surface+'|'+reading);
@@ -178,6 +185,8 @@ function buildJitenFutureItems(order,rank,words,loans,pend){
       const e={word:primary.bare,reading:primary.reading,gloss:meanings[0]||'',means:meanings.slice(1,5),ts:0,
         src,first:{gid:g.id,n:i+1,idx:-1,len:0},inst:[],jitenOnly:true,jitenId:id,jitenReadingIndex:primary.readingIndex,jitenRank:primary.frequencyRank,rank:key,
         forms:forms.map(f=>({f:f.bare,c:1,html:jitenTextHtml(f.raw)}))};
+      // Separate homographs without rekeying the earlier word's saved history.
+      if(legacySpellings.has(e.word)||spellingCounts.get(e.word)>1) e.studyId='J|'+id;
       out.push({e,g:true,jiten:true,k:key});
     });
   });
@@ -491,9 +500,9 @@ function statChips(base,jpLab,enLab){
 }
 function wordStats(e){
   if(e.isName) return '';
-  if(S.permw.has(e.word)) return '<span class="wst wperm" title="Permanently learned: never reviewed">∞ permanent</span>';
-  const st=wbSt(e.word), k=wbBlockOf(e.word); if(!k) return '';
-  return blkStatHTML(k,e.word,st);
+  if(S.permw.has(studyWordId(e))) return '<span class="wst wperm" title="Permanently learned: never reviewed">∞ permanent</span>';
+  const st=wbSt(studyWordId(e)), k=wbBlockOf(studyWordId(e)); if(!k) return '';
+  return blkStatHTML(k,studyWordId(e),st);
 }
 /* block status of a word or kanji: due / next review, count, easy and hard marks */
 function blkStatHTML(k,w,st){
@@ -505,7 +514,7 @@ function blkStatHTML(k,w,st){
 const ARROW='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M15.5 8.5L19 12l-3.5 3.5"/></svg>';
 function wordRow(e){
   const xs=e.isName?[]:['f','b'].map(d=>cardStat('W|'+e.word+'|'+d)), dueW=xs.some(x=>x&&x.isDue);
-  return '<div class="wcard'+(e.isName?' nm':'')+(dueW?' wdue':'')+(S.permw.has(e.word)?' wcperm':S.easyw.has(e.word)?' wceasy':'')+'" data-wi="'+e.i+'" data-ws="'+(e.isName?'n':e.isLoan?'l':'w')+'" tabindex="0"><div class="wbody">'+
+  return '<div class="wcard'+(e.isName?' nm':'')+(dueW?' wdue':'')+(S.permw.has(studyWordId(e))?' wcperm':S.easyw.has(studyWordId(e))?' wceasy':'')+'" data-wi="'+e.i+'" data-ws="'+(e.isName?'n':e.isLoan?'l':'w')+'" tabindex="0"><div class="wbody">'+
     wordHead(e)+wordMeans(e,true)+formsHTML(e)+'<span class="wmore" aria-label="More">'+ARROW+'</span></div>'+
     (e.isName?'':'<div class="wft"><span class="wsts">'+wordStats(e)+'</span></div>')+'</div>';
 }
@@ -531,7 +540,7 @@ function showWordE(e){
   const sh=$('#kd'); sh.setAttribute('aria-label','Word details'); sh.classList.remove('kfix'); S.kcur=null;
   const nl=wordNavList(e), ni=nl?nl.indexOf(e):-1;
   const nav=nl&&ni>=0?'<span class="wnav"><button class="wnv" data-wnav="-1" aria-label="Previous word" title="Previous word (←)"'+(ni>0?'':' disabled')+'>‹</button><span class="wnp">'+(ni+1)+' / '+nl.length+'</span><button class="wnv" data-wnav="1" aria-label="Next word" title="Next word (→)"'+(ni<nl.length-1?'':' disabled')+'>›</button></span>':'';
-  sh.innerHTML='<div class="sin"><div class="wtop"><button class="sx sxi" aria-label="Close" title="Close">×</button><span class="wsts big">'+wordStats(e)+latSpan(e.ts)+'</span><span class="wshb">'+loanBtn(e)+nameBtn(e)+(e.isName?'':easyBtn(e.word))+permBtn(e)+(e.isName?'':wbHardBtns(e))+'</span>'+nav+'</div><div class="kh wsh">'+wordHead(e,true)+'</div>'+
+  sh.innerHTML='<div class="sin"><div class="wtop"><button class="sx sxi" aria-label="Close" title="Close">×</button><span class="wsts big">'+wordStats(e)+latSpan(e.ts)+'</span><span class="wshb">'+loanBtn(e)+nameBtn(e)+(e.isName?'':easyBtn(studyWordId(e)))+permBtn(e)+(e.isName?'':wbHardBtns(e))+'</span>'+nav+'</div><div class="kh wsh">'+wordHead(e,true)+'</div>'+
     kanjiStrip(e.word)+partsStrip(e.word)+wordMeans(e)+firstLineBox(e)+formsBox(e)+examplesBox(e,false)+'</div>';
   sh.hidden=false; sh.scrollTop=0; S.kdAt=Date.now(); hlCur(e);
 }
@@ -607,16 +616,16 @@ function renderWordGrid(ws,match,loan,byEp){
   /* Fill each 2 × 8 block down the left column, then down the right. */
   const two=S.wsq===1000, bpr=S.wsq===3?3:S.wsq===2?2:5, BS=WORD_BLOCK, SQ=WORD_SQUARE;
   const rank=S._wc.rank, items=wordItems(ws,loan,byEp), WB=!loan && byEp, bl=WB?wbBlocks():[], sel=new Set(S.lxsel||[]);
-  const nPrev=items.filter(x=>x.g && !wbKnown(x.e.word)).length;
-  const cell=(it,pos,lab)=>{ const e=it.e, ep=byEp?rank.get(e.src.gid):-1, n=[...e.word].reduce((a,ch)=>a+(/[\x00-\xff]/.test(ch)?0.6:1),0), st=WB?wbSt(e.word):{}, pv=it.g && !st.k;
+  const nPrev=items.filter(x=>x.g && !wbKnown(studyWordId(x.e))).length;
+  const cell=(it,pos,lab)=>{ const e=it.e, ep=byEp?rank.get(e.src.gid):-1, n=[...e.word].reduce((a,ch)=>a+(/[\x00-\xff]/.test(ch)?0.6:1),0), st=WB?wbSt(studyWordId(e)):{}, pv=it.g && !st.k;
     const jk=e.jitenId!=null&&e.jitenReadingIndex!=null?e.jitenId+'|'+e.jitenReadingIndex:'', jr=jitenRankLabel(e);
-    const at=' data-e="'+(ep==null?-1:ep)+'"'+pos+(lab?' data-lab="'+escA(lab)+'"':'')+(jk?' data-jrank="'+jk+'"':'')+' title="'+escA((pv?'Not learned yet · ':'')+(st.hj?'Hard · ':'')+(st.he?'Hard reading the English · ':'')+(e.reading?e.reading+' · ':'')+(e.gloss||(e.means&&e.means[0])||''))+'"';
+    const at=' data-e="'+(ep==null?-1:ep)+'"'+pos+' data-study-id="'+escA(studyWordId(e))+'"'+(lab?' data-lab="'+escA(lab)+'"':'')+(jk?' data-jrank="'+jk+'"':'')+' title="'+escA((pv?'Not learned yet · ':'')+(st.hj?'Hard · ':'')+(st.he?'Hard reading the English · ':'')+(e.reading?e.reading+' · ':'')+(e.gloss||(e.means&&e.means[0])||''))+'"';
     const sp='<span lang="ja" style="--n:'+n.toFixed(1)+'">'+esc(e.word)+'</span>'+(e.no?'<span class="wno wlibno">#'+e.no+'</span>':'')+'<span class="wgrank" title="'+escA(jk?'Jiten rank '+(jr||'unavailable')+' · hover for media breakdown':'No exact Jiten entry resolved')+'">'+(jr?'JT #'+jr:'JT #—')+'</span>';
-    const cls='wgc'+(S.permw.has(e.word)?' wgperm':S.easyw.has(e.word)?' wgeasy':pv?' wgh':'')+(st.hj?' wghj':'')+(st.he?' wghe':'')+(match(e)?'':' dim');
+    const cls='wgc'+(S.permw.has(studyWordId(e))?' wgperm':S.easyw.has(studyWordId(e))?' wgeasy':pv?' wgh':'')+(st.hj?' wghj':'')+(st.he?' wghe':'')+(match(e)?'':' dim');
     return it.jiten ? '<button class="'+cls+'" data-pw="'+escA(e.word)+'" data-pwid="'+e.jitenId+'"'+at+'>'+sp+'</button>' : it.g ? '<button class="'+cls+'" data-pw="'+escA(e.word)+'"'+at+'>'+sp+'</button>' : '<button class="'+cls+'" data-ws="'+(loan?'l':'w')+'" data-wi="'+e.i+'"'+at+'>'+sp+'</button>'; };
   let h='<div class="kf" style="padding:6px 0">'+items.length+(loan?' loanwords':' words')+(nPrev?' · '+nPrev+' not learned yet from your episodes (purple)':'')+' · tap a word to open it'+(WB?', a block’s bar to pick the block':'')+'</div><div class="bigs'+(two?' two':'')+(S.fullw?' bleed':'')+'">';
   for(let b=0;b<items.length;b+=SQ){
-    const ch=items.slice(b,b+SQ), nl=ch.filter(x=>!x.g || (WB && wbKnown(x.e.word))).length;
+    const ch=items.slice(b,b+SQ), nl=ch.filter(x=>!x.g || (WB && wbKnown(studyWordId(x.e)))).length;
     h+='<section class="big"><div class="bigcap">Square '+(b/SQ+1)+' · '+nl+' learned'+(ch.length>nl?' · '+(ch.length-nl)+' to come':'')+'</div><div class="bw"><div class="wbig" style="--bpr:'+bpr+'">';
     /* always a full square of 25 blocks: places for words still to come are drawn empty */
     let prev=null;

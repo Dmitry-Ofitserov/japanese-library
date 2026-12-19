@@ -31,7 +31,7 @@ function setPerm(w,on){
   if(on){ const b=S.bucket.filter(x=>x!=='W|'+w+'|f' && x!=='W|'+w+'|b'); if(b.length!==S.bucket.length){ S.bucket=b; saveBucket(); } }
   savePerm(); buildCatalog(); paintBucket(); if(S.words && S._wc) updateBars();
   if(S.view==='words' && !S.sess){ const sy=scrollY; renderWords(); scrollTo(0,sy); if(S.wcur && !$('#kd').hidden) hlCur(S.wcur.e); }
-  toast(w+(on?' marked as permanently learned':' back in normal reviews'));
+  toast(studyWordLabel(w)+(on?' marked as permanently learned':' back in normal reviews'));
 }
 /* easy words: reviewed only on every third round of their block (1st, 4th, 7th …); a miss turns them hard and normal again */
 S.easyw=new Set(LS.get('easy.v1',[])); S.easyk=new Set(LS.get('easyk.v1',[]));
@@ -47,10 +47,10 @@ function setEasy(w,on,quiet){
   if(quiet) return;
   if(K) kAfterPerm(); else { if(S.cat) buildCatalog(); if(S.words && S._wc) updateBars();
     if(S.view==='words' && !S.sess){ const sy=scrollY; renderWords(true); scrollTo(0,sy); if(S.wcur && !$('#kd').hidden) hlCur(S.wcur.e); } }
-  toast(id+(on?' marked as easy: reviewed every third round':' back in every round'));
+  toast((K?id:studyWordLabel(id))+(on?' marked as easy: reviewed every third round':' back in every round'));
 }
 const ICO_EASY='<svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 15.5c5.5 0 11-4.5 11-11-6.5 0-11 5.5-11 11z"/><path d="M4.5 15.5l6-6"/></svg>';
 function easyBtn(w){ const on=easyOf(w), K=isKr(w);
   return '<button class="nico easyb'+(on?' on':'')+'" data-easy="'+escA(w)+'" aria-pressed="'+on+'" title="'+(on?'Easy: reviewed every third round. Tap to review it every round':'Mark as easy: reviewed only every third round of its block')+'" aria-label="Easy">'+ICO_EASY+'</button>'; }
-function permBtn(e){ if(e.isName) return ''; const on=S.permw.has(e.word);
-  return '<button class="nico permb'+(on?' on':'')+'" data-perm="'+escA(e.word)+'" aria-pressed="'+on+'" title="'+(on?'Permanently learned: never reviewed. Tap to put it back into reviews':'Mark as permanently learned: its cards never come up for review again')+'" aria-label="Permanently learned">∞</button>'; }
+function permBtn(e){ if(e.isName) return ''; const id=studyWordId(e), on=S.permw.has(id);
+  return '<button class="nico permb'+(on?' on':'')+'" data-perm="'+escA(id)+'" aria-pressed="'+on+'" title="'+(on?'Permanently learned: never reviewed. Tap to put it back into reviews':'Mark as permanently learned: its cards never come up for review again')+'" aria-label="Permanently learned">∞</button>'; }

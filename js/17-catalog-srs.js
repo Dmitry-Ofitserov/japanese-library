@@ -24,11 +24,11 @@ function dueItems(){
   const now=Date.now(), w=new Set(), k=new Set(), ka=new Set(); if(!S.cat) return {words:0,kanji:0};
   S.cat.forEach((it,key)=>{ if(it.kind==='L' || due(stOf(key))>now) return; if(it.kind==='W') w.add(it.id); else { ka.add(it.id); if(it.k && it.k.st==='l') k.add(it.id); } });
   /* words due on the progress bar: known words in due blocks (words not learned yet are not part of the bar) */
-  wbDueBlocks().forEach(k=>k.ws.forEach(x=>{ if(!x.g || wbKnown(x.e.word)) w.add(x.e.word); }));
+  wbDueBlocks().forEach(k=>k.ws.forEach(x=>{ if(!x.g || wbKnown(studyWordId(x.e))) w.add(studyWordId(x.e)); }));
   kbDueBlocks().forEach(b=>b.ws.forEach(x=>{ ka.add(x.k.k); if(x.k.st==='l') k.add(x.k.k); }));
   /* the same for the blocks scheduled for tomorrow: the darker band on the progress bar (word/kanji sets, partitioned in updateBars) */
   const td=today(), tw=new Set(), tk=new Set();
-  wbBlocks().forEach(bk=>{ if(bk.act && bk.due===td+1) bk.ws.forEach(x=>{ if(!x.g || wbKnown(x.e.word)) tw.add(x.e.word); }); });
+  wbBlocks().forEach(bk=>{ if(bk.act && bk.due===td+1) bk.ws.forEach(x=>{ if(!x.g || wbKnown(studyWordId(x.e))) tw.add(studyWordId(x.e)); }); });
   kbBlocks().forEach(bk=>{ if(bk.act && bk.due===td+1) bk.ws.forEach(x=>tk.add(x.k.k)); });
   S.dueSetW=w; S.dueSetK=k; S.tomSetW=tw; S.tomSetK=tk;
   S.kdue=ka;
@@ -155,19 +155,19 @@ function kbBlocks(){
 const blocksOf=kind=>kind==='K'?kbBlocks():wbBlocks();
 /* all = the block's words that are not permanent; ws = the ones shown in this round (easy ones sit out 2 rounds of 3) */
 function wbBlock(ch,b,td,kind){
-  const now=Date.now(), K=kind==='K', all=ch.filter(x=>!permOf(x.e.word));
-  const act=all.filter(x=>K || !x.g || wbKnown(x.e.word));
+  const now=Date.now(), K=kind==='K', all=ch.filter(x=>!permOf(studyWordId(x.e)));
+  const act=all.filter(x=>K || !x.g || wbKnown(studyWordId(x.e)));
   /* a block only enters the review rotation once every word of it has been met (a ticked line, or learned through a block review) */
   const full=K || (!!all.length && act.length===all.length);
-  let lc=0; all.forEach(x=>{ const st=wbSt(x.e.word); if(st.lc) lc=Math.max(lc,st.lc); });
+  let lc=0; act.forEach(x=>{ const st=wbSt(studyWordId(x.e)); if(st.lc) lc=Math.max(lc,st.lc); });
   let cnt=Infinity, dd=Infinity, nn=0, ez0=0;
   /* an easy word with no count yet (e.g. one that was permanent) goes along with its block instead of making it new */
-  act.forEach(x=>{ const st=wbSt(x.e.word); if(st.v==null && easyOf(x.e.word)){ ez0++; return; } if(st.v==null){ nn++; cnt=0; if(!K) dd=Math.min(dd,td); } else { cnt=Math.min(cnt,st.v); dd=Math.min(dd,wbDueDay(st,td)); } });
+  act.forEach(x=>{ const st=wbSt(studyWordId(x.e)); if(st.v==null && easyOf(studyWordId(x.e))){ ez0++; return; } if(st.v==null){ nn++; cnt=0; if(!K) dd=Math.min(dd,td); } else { cnt=Math.min(cnt,st.v); dd=Math.min(dd,wbDueDay(st,td)); } });
   if(act.length && cnt===Infinity){ cnt=0; nn=ez0; if(!K) dd=td; }
   const c0=act.length?cnt:0, rn=c0+1, sit=!easyRound(rn);
-  const ws=all.filter(x=>!(sit && easyOf(x.e.word)));
-  const done=ws.filter(x=>{ const st=wbSt(x.e.word); return st.p && st.p>lc && st.p>=now-2*DAY; }).length;
-  const hj=all.filter(x=>wbSt(x.e.word).hj).length, he=all.filter(x=>wbSt(x.e.word).he).length;
+  const ws=all.filter(x=>!(sit && easyOf(studyWordId(x.e))));
+  const done=ws.filter(x=>{ const st=wbSt(studyWordId(x.e)); return st.p && st.p>lc && st.p>=now-2*DAY; }).length;
+  const hj=all.filter(x=>wbSt(studyWordId(x.e)).hj).length, he=all.filter(x=>wbSt(studyWordId(x.e)).he).length;
   const fresh=K && !!act.length && dd===Infinity;
   return {b, ch, all, ws, act:act.length, full, cnt:full&&act.length?cnt:null, due:full&&act.length&&dd!==Infinity?dd:null, isDue:full && !!act.length && dd<=td, nn:full?nn:0, done, tot:ws.length, hj, he, lc, rn, ne:all.length-ws.length, fresh, kind};
 }
@@ -181,24 +181,24 @@ const kbDueBlocks=()=>kbBlocks().filter(k=>k.isDue);
 const kbDueN=()=>kbDueBlocks().reduce((a,k)=>a+k.tot,0);
 function wbBlockOf(w){
   if(isKr(w)){ const ch=w.slice(2), i=(S.deck||[]).findIndex(k=>k.k===ch); return i<0?null:kbBlocks()[Math.floor(i/KBS)]; }
-  return wbBlocks().find(k=>k.ch.some(x=>x.e.word===w)); }
+  return wbBlocks().find(k=>k.ch.some(x=>studyWordId(x.e)===w)); }
 /* one word reviewed (reading the Japanese) in a block review: progress for its block; the block counts +1 once all its words are done */
 function wbMark(w){
   const st=Object.assign({},wbSt(w)); st.p=Date.now(); const k0=wbBlockOf(w);
-  if(k0 && k0.ch.some(x=>x.e.word===w && x.g)) st.k=1;
+  if(k0 && k0.ch.some(x=>studyWordId(x.e)===w && x.g)) st.k=1;
   wbSave(w,st); wbCheck(w);
 }
 function wbCheck(w){ const k=wbBlockOf(w); if(k && k.tot && k.done>=k.tot) wbComplete(k); }
 function wbComplete(k,quiet){
   const c=(k.cnt==null?0:k.cnt)+1, d=today()+ivb(c), now=Date.now(), shown=new Set(k.ws);
-  (k.all||k.ws).forEach(x=>{ const st=Object.assign({},wbSt(x.e.word)); st.v=c; st.d=d; st.lc=now; if(x.g && shown.has(x)) st.k=1; wbSave(x.e.word,st); });
+  (k.all||k.ws).forEach(x=>{ const st=Object.assign({},wbSt(studyWordId(x.e))); st.v=c; st.d=d; st.lc=now; if(x.g && shown.has(x)) st.k=1; wbSave(studyWordId(x.e),st); });
   if(!quiet) toast((k.kind==='K'?'Kanji block ':'Block ')+(k.b+1)+' done · reviewed '+c+'× · next '+(ivb(c)?'in '+ivb(c)+' day'+(ivb(c)===1?'':'s'):'today'));
 }
 function wbSetHard(w,dir,on){ const st=Object.assign({},wbSt(w)), f=dir==='b'?'he':'hj'; if(!!st[f]===!!on) return; if(on) st[f]=1; else delete st[f]; wbSave(w,st); }
 /* the words of a hard-only review or hard-only listening: from the picked blocks, or every block when none is picked */
 function wbHardWords(dir,sel,kind){
   const bl=blocksOf(kind), pick=sel&&sel.length?sel.map(i=>bl[i]).filter(Boolean):bl, out=[];
-  pick.forEach(k=>k.ch.forEach(x=>{ if(permOf(x.e.word)) return; const st=wbSt(x.e.word); if(dir==='f'?st.hj:dir==='b'?st.he:(st.hj||st.he)) out.push(x); }));
+  pick.forEach(k=>k.ch.forEach(x=>{ if(permOf(studyWordId(x.e))) return; const st=wbSt(studyWordId(x.e)); if(dir==='f'?st.hj:dir==='b'?st.he:(st.hj||st.he)) out.push(x); }));
   return out;
 }
 const wbNo=w=>{ const k=wbBlockOf(w); return k?k.b+1:'?'; };

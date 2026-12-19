@@ -2,7 +2,7 @@
 S.wcat=new Map(); S.rvVoice=LS.get('rvVoice',true);
 /* time spent reviewing each block, in milliseconds (a card's time runs from showing it to answering it, at most 2 minutes) */
 S.rvt=LS.get('rvt.v1',{});
-function rvTimeAdd(w,ms){ const k=wbBlockOf(w); if(!k) return; const bk=k.ch[0].e.word; S.rvt[bk]=(S.rvt[bk]||0)+ms; LS.set('rvt.v1',S.rvt); lxStatSave(); }
+function rvTimeAdd(w,ms){ const k=wbBlockOf(w); if(!k) return; const bk=studyWordId(k.ch[0].e); S.rvt[bk]=(S.rvt[bk]||0)+ms; LS.set('rvt.v1',S.rvt); lxStatSave(); }
 /* the short form of a card: its two sides, nothing else */
 function cardBrief(key){ const it=S.cat.get(key)||S.wcat.get(key); if(!it) return null;
   if(it.kind==='W'){ const e=it.w; return {f:'<span lang="ja">'+furi(e.word,e.reading)+'</span>', b:esc(lxEn(e))}; }
@@ -12,7 +12,7 @@ setInterval(()=>{ const s=S.sess, el=document.querySelector('.rvtime b'); if(!s|
 function kKeyOf(x,dir){ const k=x.k, key='K|'+k.k+'|'+dir; S.wcat.set(key,{kind:'K',id:k.k,dir,k}); return key; }
 const xKeyOf=(x,dir)=>x.kk?kKeyOf(x,dir):wKeyOf(x,dir);
 const ridOf=it=>it.kind==='K'?'K|'+it.id:it.id;
-function wKeyOf(x,dir){ const e=x.e||x; if(!e.inst && S.wpend && S.wpend.get(e.word)===e) prepWord(e); const k='W|'+e.word+'|'+dir; S.wcat.set(k,{kind:'W',id:e.word,dir,w:e}); return k; }
+function wKeyOf(x,dir){ const e=x.e||x; if(!e.inst && S.wpend && S.wpend.get(e.word)===e) prepWord(e); const id=studyWordId(e), k='W|'+id+'|'+dir; S.wcat.set(k,{kind:'W',id,dir,w:e}); return k; }
 /* mode: 'blk' block review · 'hf' hard words, Japanese shown · 'hb' hard words, English shown · 'en' English round of the last block review */
 function wbStart(mode,opt){
   opt=opt||{}; const kind=opt.kind==='K'?'K':'W', bl=blocksOf(kind), sel=(opt.sel||[]).filter(i=>bl[i]); let xs=[], dir='f', blocks=[];
@@ -313,10 +313,17 @@ function kbSectionHTML(){
     '<div class="rvgo"><button class="btn pri" data-a="kb-due"'+(due.length?'':' disabled')+'>Review due blocks · '+dn+' kanji</button><button class="btn" data-a="kb-hard" data-hd="f"'+(hf?'':' disabled')+'>Hard kanji, 字 → keyword · '+hf+'</button><button class="btn" data-a="kb-hard" data-hd="b"'+(hb?'':' disabled')+'>Hard kanji, keyword → 字 · '+hb+'</button></div>'+
     '<p class="hint">New blocks wait until you start them: pick them on the Kanji page.</p></div>';
 }
-function wbHardBtns(e){ const st=wbSt(e.word);
+function wbHardBtns(e){ const id=studyWordId(e), st=wbSt(id);
   return ['f','b'].map(d=>{ const on=!!st[d==='f'?'hj':'he'], t=d==='f'?'JP':'EN', side=d==='f'?'Japanese':'English';
-    return '<button class="hdb'+(on?' on':'')+'" data-hard="'+d+'" data-hw="'+escA(e.word)+'" aria-pressed="'+on+'" title="'+(on?'Hard when you see the '+side+' · tap to clear':'Mark as hard when you see the '+side)+'">'+t+' hard</button>'; }).join(''); }
-function wbPaintCell(w){ const st=wbSt(w); view.querySelectorAll('.wgc').forEach(c=>{ if(c.dataset.pw===w || (c.dataset.wi!=null && S.words[+c.dataset.wi] && S.words[+c.dataset.wi].word===w && c.dataset.ws==='w')){ c.classList.toggle('wghj',!!st.hj); c.classList.toggle('wghe',!!st.he); } }); }
+    return '<button class="hdb'+(on?' on':'')+'" data-hard="'+d+'" data-hw="'+escA(id)+'" aria-pressed="'+on+'" title="'+(on?'Hard when you see the '+side+' · tap to clear':'Mark as hard when you see the '+side)+'">'+t+' hard</button>'; }).join(''); }
+function wbPaintCell(w){
+  const st=wbSt(w);
+  for(const cell of view.querySelectorAll('.wgc[data-study-id]')){
+    if(cell.dataset.studyId!==w) continue;
+    cell.classList.toggle('wghj',!!st.hj);
+    cell.classList.toggle('wghe',!!st.he);
+  }
+}
 function finishSession(){
   if(S.sess && S.sess.grid){ if(S.sess.b) rgCommit(S.sess); rgResize.disconnect(); rgStop(); }
   const s=S.sess; S.sess=null; if(S.words && S._wc) updateBars();
@@ -324,7 +331,7 @@ function finishSession(){
     const K=s.kind==='K', nm=K?'kanji':'words';
     if(s.wb==='blk'){
       S.wbLast=s.xs.filter(x=>{
-        const id=x.kk?'K|'+x.k.k:x.e.word;
+        const id=x.kk?'K|'+x.k.k:studyWordId(x.e);
         return !permOf(id)&&s.seen.has((x.kk?'':'W|')+id+'|f');
       });
       S.wbLastKind=s.kind;

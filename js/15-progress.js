@@ -98,7 +98,7 @@ function setBar(key,value,animate){
 function wbKnownWords(){
   let n=S.words.length, perm=0, easy=0; const hard=new Set();
   S.words.forEach(e=>{ const p=S.permw.has(e.word); if(p){ perm++; return; } if(S.easyw.has(e.word)){ easy++; return; } const st=wbSt(e.word); if(st && (st.hj||st.he)) hard.add(e.word); });
-  if(S._wc) lxItems().forEach(x=>{ if(!x.g) return; const p=S.permw.has(x.e.word); if(p){ perm++; return; } if(!wbKnown(x.e.word)) return; if(S.easyw.has(x.e.word)){ easy++; return; } const st=wbSt(x.e.word); if(st && (st.hj||st.he)) hard.add(x.e.word); });
+  if(S._wc) lxItems().forEach(x=>{ if(!x.g) return; const p=S.permw.has(studyWordId(x.e)); if(p){ perm++; return; } if(!wbKnown(studyWordId(x.e))) return; if(S.easyw.has(studyWordId(x.e))){ easy++; return; } const st=wbSt(studyWordId(x.e)); if(st && (st.hj||st.he)) hard.add(studyWordId(x.e)); });
   return {n,perm,easy,hard}; }
 /* one band per word, its worst state counted once: due now, hard (not already due), due tomorrow (not due, not hard), the rest is the healthy fill */
 function segPart(v2,pn,en,dueS,hardS,tomS,isOff){

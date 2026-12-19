@@ -2,7 +2,7 @@
 const ICO_HPS='<svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 12.5V10a6.5 6.5 0 0 1 13 0v2.5"/><rect x="2.8" y="11.5" width="3.6" height="5.5" rx="1.3"/><rect x="13.6" y="11.5" width="3.6" height="5.5" rx="1.3"/></svg>';
 function wbCls(k){ return !k.act?' wbi':k.isDue?(k.nn?' wbn':' wbd'):''; }
 function wbStrip(k,on,att){
-  const td=today(), lt=S.lxt[k.ch[0].e.word]||0, p=[];
+  const td=today(), lt=S.lxt[studyWordId(k.ch[0].e)]||0, p=[];
   if(!k.act) p.push('<span class="z">not started</span>');
   else if(!k.full) p.push('<span class="z">'+k.act+'/'+k.all.length+' met</span>');
   else if(k.due==null) p.push('<span class="nw">new</span>');
@@ -10,17 +10,17 @@ function wbStrip(k,on,att){
   if(k.done && k.done<k.tot) p.push('<span class="pr">'+k.done+'/'+k.tot+'</span>');
   if(k.hj) p.push('<span class="hd">'+k.hj+' hard</span>');
   if(lt>=30) p.push('<span class="ls">'+ICO_HPS+lxHM(lt)+'</span>');
-  const rt=(S.rvt[k.ch[0].e.word]||0)/1000; if(rt>=1) p.push('<span class="rt">⏱ '+lxHM(rt)+'</span>');
-  const tip='Block '+(k.b+1)+(k.act?(k.isDue?(k.nn?' · '+k.nn+' new '+(k.kind==='K'?'kanji':'words')+', review today':' · due'):k.due!=null?' · next review in '+(k.due-td)+' days':(k.full?' · new':' · '+k.act+' of '+k.all.length+' words met, comes due when all are met'))+(k.cnt?' · reviewed '+k.cnt+'×':''):' · not started')+(k.done&&k.done<k.tot?' · '+k.done+' of '+k.tot+' reviewed this round':'')+(k.hj?' · '+k.hj+' hard':'')+(k.he?' · '+k.he+' hard reading the English':'')+(lt?' · listened '+lxHM(lt):'')+((S.rvt[k.ch[0].e.word]||0)>=1000?' · reviewed for '+lxHM((S.rvt[k.ch[0].e.word]||0)/1000):'')+' · tap to '+(on?'unpick':'pick');
+  const rt=(S.rvt[studyWordId(k.ch[0].e)]||0)/1000; if(rt>=1) p.push('<span class="rt">⏱ '+lxHM(rt)+'</span>');
+  const tip='Block '+(k.b+1)+(k.act?(k.isDue?(k.nn?' · '+k.nn+' new '+(k.kind==='K'?'kanji':'words')+', review today':' · due'):k.due!=null?' · next review in '+(k.due-td)+' days':(k.full?' · new':' · '+k.act+' of '+k.all.length+' words met, comes due when all are met'))+(k.cnt?' · reviewed '+k.cnt+'×':''):' · not started')+(k.done&&k.done<k.tot?' · '+k.done+' of '+k.tot+' reviewed this round':'')+(k.hj?' · '+k.hj+' hard':'')+(k.he?' · '+k.he+' hard reading the English':'')+(lt?' · listened '+lxHM(lt):'')+((S.rvt[studyWordId(k.ch[0].e)]||0)>=1000?' · reviewed for '+lxHM((S.rvt[studyWordId(k.ch[0].e)]||0)/1000):'')+' · tap to '+(on?'unpick':'pick');
   return '<button class="wbs" '+(att||'data-lb')+'="'+k.b+'" aria-pressed="'+on+'" title="'+escA(tip)+'"><b>'+(k.b+1)+'</b>'+p.join('')+'</button>';
 }
 function lxPanelHTML(){
   const o=S.lxs, it=lxItems(), nb=Math.ceil(it.length/LXBS), bl=wbBlocks();
   S.lxsel=[...new Set((S.lxsel||[]).map(x=>x|0).filter(x=>x>=0&&x<nb))].sort((x,y)=>x-y);
   const W=lxWords(S.lxsel,o), P=lxPauses(o), sel=W.bl, has=sel.length;
-  const selT=sel.reduce((t,k)=>t+(S.lxt[it[k*LXBS].e.word]||0),0), due=bl.filter(k=>k.isDue), dueTd=bl.filter(k=>k.isDue||(k.lc&&SD(k.lc)===today()));
+  const selT=sel.reduce((t,k)=>t+(S.lxt[studyWordId(it[k*LXBS].e)]||0),0), due=bl.filter(k=>k.isDue), dueTd=bl.filter(k=>k.isDue||(k.lc&&SD(k.lc)===today()));
   const pickB=has?sel.map(i=>bl[i]).filter(Boolean):due, rvN=pickB.reduce((a,k)=>a+k.tot,0);
-  const hf=wbHardWords('f',sel).length, hb=wbHardWords('b',sel).length, hl=wbHardWords('',sel).filter(x=>lxHardHit(wbSt(x.e.word),o)).length;
+  const hf=wbHardWords('f',sel).length, hb=wbHardWords('b',sel).length, hl=wbHardWords('',sel).filter(x=>lxHardHit(wbSt(studyWordId(x.e)),o)).length;
   let h='<div class="lxtot" id="lxTot">'+lxTotHTML()+'</div>';
   if(LX.on){
     h+='<div class="lxp" id="lxp"><div class="lxtop"><span id="lxLab"></span><span id="lxStg"></span></div>'+
@@ -88,26 +88,26 @@ function renderListen(){ renderLxPanel(); }
 function lxCurWord(){ for(let k=LX.i;k>=0;k--){ const s=LX.steps[k]; if(s && s.t==='w') return s.x; } return null; }
 /* a word leaves the rest of the session at once (∞, or Easy while it is playing) */
 function lxDropWord(w){
-  (LX.words||[]).forEach(y=>{ if(y.w===w) y.skip=true; });
-  const st=LX.steps.filter((s,i)=>i<LX.i || !(s.t==='w' && s.x.w===w)); st.sets=LX.steps.sets; st.order=LX.steps.order&&LX.steps.order.filter(y=>y.w!==w); LX.steps=st;
+  (LX.words||[]).forEach(y=>{ if(studyWordId(y.e)===w) y.skip=true; });
+  const st=LX.steps.filter((s,i)=>i<LX.i || !(s.t==='w' && studyWordId(s.x.e)===w)); st.sets=LX.steps.sets; st.order=LX.steps.order&&LX.steps.order.filter(y=>studyWordId(y.e)!==w); LX.steps=st;
   if(LX.i>=LX.steps.length) LX.i=LX.steps.length-1;
   lxHalt(); LX.phase=0; LX.shownW=null;
 }
 function lxPermCur(){
-  const x=lxCurWord(); if(!x) return; lxDropWord(x.w);
-  setPerm(x.w,true);
+  const x=lxCurWord(); if(!x) return; lxDropWord(studyWordId(x.e));
+  setPerm(studyWordId(x.e),true);
   renderLxPanel(); if(!LX.paused) lxGo();
 }
-function lxHardCur(){ const x=lxCurWord(); if(!x) return; const on=!wbSt(x.w).hj; wbSetHard(x.w,'f',on); wbPaintCell(x.w); lxPaint(); toast(x.w+(on?' marked as hard':' is no longer hard')); }
-function lxEasyCur(){ const x=lxCurWord(); if(!x) return; const on=!easyOf(x.w); setEasy(x.w,on); wbPaintCell(x.w);
-  if(on && !x.skip){ lxDropWord(x.w); renderLxPanel(); if(!LX.paused) lxGo(); } else lxPaint();
+function lxHardCur(){ const x=lxCurWord(); if(!x) return; const on=!wbSt(studyWordId(x.e)).hj; wbSetHard(studyWordId(x.e),'f',on); wbPaintCell(studyWordId(x.e)); lxPaint(); toast(x.w+(on?' marked as hard':' is no longer hard')); }
+function lxEasyCur(){ const x=lxCurWord(); if(!x) return; const on=!easyOf(studyWordId(x.e)); setEasy(studyWordId(x.e),on); wbPaintCell(studyWordId(x.e));
+  if(on && !x.skip){ lxDropWord(studyWordId(x.e)); renderLxPanel(); if(!LX.paused) lxGo(); } else lxPaint();
   toast(x.w+(on?' marked as easy · dropped from this session':' is no longer easy')); }
 function lxBarVis(){ const bar=$('#lbar'); if(!bar) return; let vis=false; const p=$('#lxp'); if(S.view==='words' && p){ const r=p.getBoundingClientRect(); vis=r.bottom>60 && r.top<innerHeight-40; } bar.hidden=!LX.on || vis; }
 addEventListener('scroll',()=>{ if(LX.on) lxBarVis(); },{passive:true});
 document.addEventListener('click',e=>{
   const tg=e.target.closest('[data-lxt]'); if(tg){ const o=S.lxs, t=tg.dataset.lxt;
     if(t==='dir') o.dir=tg.dataset.v; else if(t==='burst') o.burst=!o.burst; else if(t==='hardJ') o.hardJ=!o.hardJ; else if(t==='hardE') o.hardE=!o.hardE;
-    lxSave(); renderLxPanel(); if(t==='burst' && o.burst && LX.on){ const ws=(LX.words||[]); lxaIndex().then(I=>{ if(I) new Set(ws.map(x=>{ const f=lxaClipFast(x.w); return f&&f[0]; }).filter(Boolean)).forEach(n=>lxaPack(n).catch(()=>{})); }); }
+    lxSave(); renderLxPanel(); if(t==='burst' && o.burst && LX.on){ const ws=(LX.words||[]); lxaIndex().then(I=>{ if(I) new Set(ws.map(x=>{ const f=lxaClipFast(studyWordId(x.e)); return f&&f[0]; }).filter(Boolean)).forEach(n=>lxaPack(n).catch(()=>{})); }); }
     return; }
   const wb=e.target.closest('[data-wb]'); if(wb && !wb.disabled){ const m=wb.dataset.wb; wbStart(m,{sel:S.lxsel}); return; }
   const wr=e.target.closest('[data-wbrange]'); if(wr){ const A=$('#lxRa'), B=$('#lxRb'), a=A&&+A.value||0, b=B&&+B.value||0;
@@ -129,12 +129,12 @@ function wbMiniHTML(items,bl,sel){
     h+='<div class="wmw"><div class="wmsq">';
     for(let B=b/WORD_BLOCK;B<b/WORD_BLOCK+25;B++){ const k=bl[B], ch=items.slice(B*WORD_BLOCK,(B+1)*WORD_BLOCK);
       if(!ch.length){ h+='<i class="wmb wme"></i>'; continue; }
-      const td=today(), lcD=k&&k.lc?Math.floor((k.lc-36e5)/864e5):null, passed=k&&k.lc?td-lcD:null;
+      const td=today(), lcD=k?.full&&k.lc?Math.floor((k.lc-36e5)/864e5):null, passed=lcD==null?null:Math.max(0,td-lcD);
       const iv=k&&k.cnt!=null?Math.max(1,ivb(k.cnt)):0;
       const frac=k&&k.act&&iv&&passed!=null?Math.min(1,Math.max(.05,passed/iv)):0;
       h+='<button class="wmb'+(k?wbCls(k):'')+(sel.has(B)?' sel':'')+'" data-mb="'+B+'" aria-label="Block '+(B+1)+'">'+
         '<b class="wbf"'+(frac?' style="width:'+(frac*100).toFixed(1)+'%"':'')+'></b>'+
-        ch.map(x=>{ const w=x.e.word, st=wbSt(w);
+        ch.map(x=>{ const w=studyWordId(x.e), st=wbSt(w);
         return '<i class="'+(S.permw.has(w)?'p':st.hj?'h':S.easyw.has(w)?'e':(x.g && !st.k)?'g':'l')+'"></i>'; }).join('')+
         '<em>'+(B+1)+'</em>'+(k&&k.cnt?'<b class="wc">&times;'+k.cnt+'</b>':'')+
         (passed!=null?'<i class="wd">'+passed+'/'+iv+'</i>':'')+'</button>'; }
@@ -147,9 +147,9 @@ let wbHold=0, wbQuick=0;
 function wbMiniShow(c){
   const B=+c.dataset.mb, k=wbBlocks()[B]; if(!k) return;
   /* The same 2 × 8 layout as the words grid, with translations in the tooltip. */
-  const cells=k.ch.map(it=>{ const e=it.e, st=wbSt(e.word), pv=it.g && !st.k;
+  const cells=k.ch.map(it=>{ const e=it.e, st=wbSt(studyWordId(e)), pv=it.g && !st.k;
     const n=[...e.word].reduce((a,ch)=>a+(/[\x00-\xff]/.test(ch)?0.6:1),0);
-    const cls='wgc'+(S.permw.has(e.word)?' wgperm':S.easyw.has(e.word)?' wceasy':pv?' wgh':'')+(st.hj?' wghj':'')+(st.he?' wghe':'');
+    const cls='wgc'+(S.permw.has(studyWordId(e))?' wgperm':S.easyw.has(studyWordId(e))?' wceasy':pv?' wgh':'')+(st.hj?' wghj':'')+(st.he?' wghe':'');
     const gl=(e.gloss||(e.means&&e.means[0])||'').replace(/^.*\/ /,'');
     return '<button class="'+cls+'"><span lang="ja" style="--n:'+n.toFixed(1)+'">'+esc(e.word)+'</span><small>'+esc(gl)+'</small></button>'; }).join('');
   mtip.classList.add('wbt');

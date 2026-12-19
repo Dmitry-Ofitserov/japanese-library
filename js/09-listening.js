@@ -132,14 +132,14 @@ function lxPlanShuf(words,o,prev){
 function lxDur(steps,o,from){ const per=msPerW(o.rate)/1000; let t=0;
   for(let i=from||0;i<steps.length;i++){ const s=steps[i];
     if(s.t==='c') t+=(o.cue==='off'?0:.5)+(o.cue==='both'||o.cue==='tone'?.6:0)+(o.cue==='both'||o.cue==='voice'?1.1:0);
-    else { const r=lxRec()&&LXA.idx&&LXA.idx.w[s.x.w]; t+=(r?(r[2]+r[4])/o.rate+.1:s.x.mo*per+.3+(s.x.en.length*.065/o.rate+.35)) + s.p + o.gap; } }
+    else { const r=lxRec()&&LXA.idx&&LXA.idx.w[studyWordId(s.x.e)]; t+=(r?(r[2]+r[4])/o.rate+.1:s.x.mo*per+.3+(s.x.en.length*.065/o.rate+.35)) + s.p + o.gap; } }
   return t; }
 const lxFmt = s => { s=Math.max(0,Math.round(s)); return s>=60?Math.floor(s/60)+':'+String(s%60).padStart(2,'0'):s+' s'; };
 const lxMin = s => s<90?Math.max(1,Math.round(s))+' s':'about '+Math.round(s/60)+' min';
 function lxWords(sel,o){ const it=lxItems(), bl=[...new Set(sel)].filter(k=>it[k*LXBS]).sort((x,y)=>x-y), a=bl.length?bl[0]:0, b=bl.length?bl[bl.length-1]:0;
   const sk=w=>(o.perm && S.permw.has(w)) || (o.easy && S.easyw.has(w));
-  const pick=[].concat(...bl.map(k=>it.slice(k*LXBS,(k+1)*LXBS).map(x=>Object.assign({bi:k},x)))), skip=pick.filter(x=>sk(x.e.word)).length;
-  const all=pick.map((x,k)=>{ const say=speakWord(x.e), bi=x.bi; return {w:x.e.word,r:x.e.reading||'',say,en:lxEn(x.e),mo:lxMora(say)||2,g:!!x.g,k,e:x.e,bi,bk:it[bi*LXBS].e.word,skip:sk(x.e.word)}; });
+  const pick=[].concat(...bl.map(k=>it.slice(k*LXBS,(k+1)*LXBS).map(x=>Object.assign({bi:k},x)))), skip=pick.filter(x=>sk(studyWordId(x.e))).length;
+  const all=pick.map((x,k)=>{ const say=speakWord(x.e), bi=x.bi; return {w:x.e.word,r:x.e.reading||'',say,en:lxEn(x.e),mo:lxMora(say)||2,g:!!x.g,k,e:x.e,bi,bk:studyWordId(it[bi*LXBS].e),skip:sk(studyWordId(x.e))}; });
   const ws=all.filter(x=>!x.skip);
   return {ws,all,skip,a,b,bl,n:it.length}; }
 /* speech and sounds */
@@ -221,7 +221,7 @@ function lxaPlay(c,rate){ return new Promise(res=>{ const cb=lxClipBuf(c,rate); 
   try{ src.start(0,cb.off,cb.len); }catch(e){ fin(); } }); }
 /* say a word (lang ja or en): its recording, or the device voice, or a soft tone when neither exists */
 async function lxSay(x,lang){
-  if(lxRec()){ const c=lxaClip(x.w,lang); if(c && LXA.bufs.has(c[0])){ await lxaPlay(c,S.lxs.rate); return; } }
+  if(lxRec()){ const c=lxaClip(studyWordId(x.e),lang); if(c && LXA.bufs.has(c[0])){ await lxaPlay(c,S.lxs.rate); return; } }
   if(synth){ await lxSpeak(lang==='ja'?x.say:x.en,lang,S.lxs.rate); return; }
   await lxTone('miss'); }
 async function lxCueSay(say){
@@ -231,7 +231,7 @@ async function lxCueSay(say){
 /* the word packs are loaded before starting; the spoken cues load alongside (until they arrive, parts are marked by the chime) */
 async function lxaPrep(ws,show){ LXA.err=''; show('Loading…'); const I=await lxaIndex(); if(!I) return false;
   lxaPack('cues.mp3').catch(()=>{});
-  const need=[...new Set([].concat(...ws.map(x=>{ const c=lxaClip(x.w,'ja'), e=lxaClip(x.w,'en'), f=S.lxs.burst?lxaClipFast(x.w):null; return [c&&c[0], e&&e[0], f&&f[0]]; })).filter(Boolean))];
+  const need=[...new Set([].concat(...ws.map(x=>{ const c=lxaClip(studyWordId(x.e),'ja'), e=lxaClip(studyWordId(x.e),'en'), f=S.lxs.burst?lxaClipFast(studyWordId(x.e)):null; return [c&&c[0], e&&e[0], f&&f[0]]; })).filter(Boolean))];
   let done=0, bad=[]; show('Loading 0/'+need.length);
   await Promise.all(need.map(n=>lxaPack(n).then(()=>{ show('Loading '+(++done)+'/'+need.length); }).catch(e=>{ bad.push(e.message); })));
   if(bad.length){ LXA.err=bad.join('; '); return false; }
@@ -239,8 +239,8 @@ async function lxaPrep(ws,show){ LXA.err=''; show('Loading…'); const I=await l
 /* the fast recording of a word; without one, the normal recording sped up (or the device voice) */
 function lxaClipFast(w){ const I=LXA.idx, f=I&&I.f&&I.f[w]; return f?[I.fpacks[f[0]],f[1],f[2]]:null; }
 async function lxSayFast(x){
-  if(lxRec()){ const f=lxaClipFast(x.w); if(f && LXA.bufs.has(f[0])){ await lxaPlay(f,1); return; }
-    const c=lxaClip(x.w,'ja'); if(c && LXA.bufs.has(c[0])){ await lxaPlay(c,1.6); return; } }
+  if(lxRec()){ const f=lxaClipFast(studyWordId(x.e)); if(f && LXA.bufs.has(f[0])){ await lxaPlay(f,1); return; }
+    const c=lxaClip(studyWordId(x.e),'ja'); if(c && LXA.bufs.has(c[0])){ await lxaPlay(c,1.6); return; } }
   if(synth) await lxSpeak(x.say,'ja',1.8); }
 function lxSleep(ms){ return new Promise(r=>{ LX.wake=r; LX.st=setTimeout(r,ms); }); }
 function lxTone(kind){ return new Promise(res=>{ try{
@@ -286,8 +286,8 @@ async function lxStart(mode){
   const o=S.lxs; let W=lxWords(S.lxsel,o);
   /* hard words only: from the picked blocks or from every block, in grid order, cut into sets of 16 and groups of 4 */
   if(hard){ const bl=wbBlocks(), it=lxItems(), pick=S.lxsel.length?S.lxsel.map(i=>bl[i]).filter(Boolean):bl, arr=[];
-    pick.forEach(k=>k.ch.forEach(x=>{ if(S.permw.has(x.e.word)) return; if(lxHardHit(wbSt(x.e.word),S.lxs)) arr.push({x,b:k.b}); }));
-    const all=arr.map(({x,b},k)=>{ const say=speakWord(x.e); return {w:x.e.word,r:x.e.reading||'',say,en:lxEn(x.e),mo:lxMora(say)||2,g:!!x.g,k,e:x.e,bi:b,bk:it[b*LXBS].e.word,skip:false}; });
+    pick.forEach(k=>k.ch.forEach(x=>{ if(S.permw.has(studyWordId(x.e))) return; if(lxHardHit(wbSt(studyWordId(x.e)),S.lxs)) arr.push({x,b:k.b}); }));
+    const all=arr.map(({x,b},k)=>{ const say=speakWord(x.e); return {w:x.e.word,r:x.e.reading||'',say,en:lxEn(x.e),mo:lxMora(say)||2,g:!!x.g,k,e:x.e,bi:b,bk:studyWordId(it[b*LXBS].e),skip:false}; });
     const bls=[...new Set(arr.map(a=>a.b))];
     W={ws:all,all,skip:0,a:bls[0]||0,b:bls[bls.length-1]||0,bl:bls,n:it.length};
     if(!all.length){ toast('No hard words '+(S.lxsel.length?'in the picked blocks.':'yet.')); return; } }
@@ -394,12 +394,12 @@ function lxPaint(){
     $('#lxFill').style.width=(nw?dw/nw*100:0)+'%';
     lxPaintTime(); const pc=$('#lxPc'); if(pc) pc.textContent=dw+' / '+nw;
     /* the line the word comes from and its kanji, as on the lines page and the word card */
-    if(w && LX.shownW!==w.w){ LX.shownW=w.w; const K=$('#lxK'), Ln=$('#lxL'); if(K) K.innerHTML=lxKanjiHTML(w.w); if(Ln) Ln.innerHTML=lxLineHTML(w.e,w.w); }
+    if(w && LX.shownW!==studyWordId(w.e)){ LX.shownW=studyWordId(w.e); const K=$('#lxK'), Ln=$('#lxL'); if(K) K.innerHTML=lxKanjiHTML(w.w); if(Ln) Ln.innerHTML=lxLineHTML(w.e,w.w); }
     const pb=$('#lxPP'); if(pb){ pb.innerHTML=LX.paused?ICO_LXP:ICO_LXPA; pb.setAttribute('aria-label',LX.paused?'Resume':'Pause'); pb.title=LX.paused?'Resume (space)':'Pause (space)'; }
   }
   const bar=$('#lbar');
-  { const hb=$('#lxHd'); if(hb){ const cw=lxCurWord(), on=!!(cw && wbSt(cw.w).hj); hb.setAttribute('aria-pressed',String(on)); hb.classList.toggle('on',on); }
-    const eb=$('#lxEz'); if(eb){ const cw=lxCurWord(), on=!!(cw && easyOf(cw.w)); eb.setAttribute('aria-pressed',String(on)); eb.classList.toggle('on',on); } }
+  { const hb=$('#lxHd'); if(hb){ const cw=lxCurWord(), on=!!(cw && wbSt(studyWordId(cw.e)).hj); hb.setAttribute('aria-pressed',String(on)); hb.classList.toggle('on',on); }
+    const eb=$('#lxEz'); if(eb){ const cw=lxCurWord(), on=!!(cw && easyOf(studyWordId(cw.e))); eb.setAttribute('aria-pressed',String(on)); eb.classList.toggle('on',on); } }
   if(bar){ lxBarVis();
     if(!bar.hidden){ bar.querySelector('.lbw').textContent=w?w.w+'  ·  '+(LX.phase>=1||!je?w.en:''):(LX.label||''); bar.querySelector('.lbt').textContent=lxClock(LX.el);
       const pp=bar.querySelector('[data-lx="pp"]'); pp.innerHTML=LX.paused?ICO_LXP:ICO_LXPA; pp.setAttribute('aria-label',LX.paused?'Resume':'Pause'); } }
