@@ -125,7 +125,8 @@ const rgPtr=b=>{ const k=b.items.findIndex(x=>x.vote==null); return k<0?b.items.
 function rgWordDetails(e, main){
   const group=meta(e.src.gid);
   const catalog=group&&S.jitenEntryCatalogs?.get(group.seriesId);
-  const meanings=catalog?.get(e.jitenId)?.meanings || (e.jitenOnly?e.means:[]);
+  const entry=catalog?.get(e.jitenId);
+  const meanings=entry?.meanings || (e.jitenOnly?e.means:[]);
   const normalize=text=>text.trim().toLowerCase().replace(/[.!?]+$/,'');
   const used=new Set([normalize(main)]);
   const alternatives=[...(e.gloss||'').split(/;\s*|\s+\/\s+/),...meanings].filter(text=>{
@@ -134,10 +135,14 @@ function rgWordDetails(e, main){
     used.add(key);
     return true;
   });
-  const usage=S.lem?.usage?.[e.word] || (!e.jitenOnly&&e.means.find(text=>!used.has(normalize(text)))) || '';
+  const note=!e.studyId&&S.lem?.usage?.[e.word];
+  const context=!e.jitenOnly&&e.means.find(text=>!used.has(normalize(text)));
+  const definition=e.gloss?.split(/;\s*|\s+\/\s+/)[0] || meanings[0] || e.means[0];
+  const partOfSpeech=entry?.partsOfSpeech?.[0];
+  const usage=note || context || [partOfSpeech,definition].filter(Boolean).join(' · ') || 'No description available.';
   return {alternatives:alternatives.slice(0,5).join(' · '),usage};
 }
-function rgCell(it,k){
+function rgCell(it,k,positions){
   const c=S.wcat.get(it.key), kanji=c.kind==='K', forward=c.dir!=='b';
   const e=c.w;
   const japanese=kanji?esc(c.k.k):furi(e.word,e.reading);
@@ -145,8 +150,9 @@ function rgCell(it,k){
   const st=wbSt(ridOf(c)), hard=forward?st.hj:st.he;
   const tag=[hard?'hard':'',it.first?'':'again'].filter(Boolean).join(' · ');
   const detail=kanji?null:rgWordDetails(e,english);
+  const position=kanji?c.k.frame:positions.get(studyWordId(e));
   const badges=kanji?'<span class="wno">#'+c.k.frame+'</span>':
-    '<span class="wno">'+(e.no?'#'+e.no:'')+'</span>'+wordJitenBadge(e);
+    '<span class="wno">'+(position?'#'+position:'')+'</span>'+wordJitenBadge(e);
   const button=(vote,label,icon)=>'<button type="button" class="rgb '+vote+'" data-a="rg-v" data-v="'+vote+'" data-k="'+k+'" aria-label="'+label+'" aria-pressed="false" title="'+label+'">'+icon+'</button>';
 
   return '<div class="rgc" data-k="'+k+'">'+
@@ -154,8 +160,8 @@ function rgCell(it,k){
     '<div class="rghl rgen'+(forward?' rga':'')+'"><span>'+esc(english)+'</span></div>'+
     '<div class="rgmeta rga">'+badges+'</div>'+
     (tag?'<span class="rgtag">'+tag+'</span>':'')+
-    (detail?.alternatives?'<div class="rgdict rga">'+esc(detail.alternatives)+'</div>':'')+
-    (detail?.usage?'<div class="rgdesc rga">'+esc(detail.usage)+'</div>':'')+
+    (detail?.alternatives?'<div class="rgdict rga" title="'+escA(detail.alternatives)+'">'+esc(detail.alternatives)+'</div>':'')+
+    (detail?'<div class="rgdesc rga" tabindex="0" aria-label="Description" title="'+escA(detail.usage)+'">'+esc(detail.usage)+'</div>':'')+
     '<div class="rgbt">'+button('p','Permanently learned','∞')+button('e','Easy',ICO_EASY)+
     button('y','Remembered',RVI.yes)+button('n','Forgot',RVI.no)+'</div></div>';
 }
@@ -190,8 +196,9 @@ function rgRender(){
   if(s.loading){ view.innerHTML='<section class="rvcard rgs">'+toolbar+top(s.q.length)+'<p class="rvq rgload">Loading the recordings…</p></section>'; return; }
   if(!s.b && !rgNext(s)){ finishSession(); return; }
   const b=s.b, n=b.items.length, cols=n>5?2:1, rows=Math.ceil(n/cols);
+  const positions=new Map(s.kind==='W'?lxItems().map(({e},i)=>[studyWordId(e),i+1]):[]);
   view.innerHTML='<section class="rvcard rgs">'+toolbar+top(rgLeft(s))+
-    '<div class="rgg" style="--rgc:'+cols+';--rgr:'+rows+'">'+b.items.map(rgCell).join('')+'</div>'+
+    '<div class="rgg" style="--rgc:'+cols+';--rgr:'+rows+'">'+b.items.map((it,k)=>rgCell(it,k,positions)).join('')+'</div>'+
     '<div class="rgfoot"><button class="btn pri rgnext" data-a="rg-next" disabled>'+RVI.yes.replace('<path d="M5 12.5l4.5 4.5L19 7"/>','<path d="M12 4.5v14M6 13l6 6 6-6"/>')+'<span>'+(s.q.length?'Next '+Math.min(rgSize(),s.q.length):'Finish')+'</span><kbd>↑ / ↓</kbd></button>'+
       '<span class="rgkeys"><kbd>↑</kbd> yes <kbd>↓</kbd> no <kbd>←</kbd> <kbd>→</kbd> change last answer: forgot ↔ remembered ↔ easy ↔ permanent</span></div></section>';
   view.querySelectorAll('.rghl').forEach(heading=>rgResize.observe(heading));
@@ -287,6 +294,7 @@ function rgCommitPermanent(s,card){
 }
 function rgKey(e){
   const s=S.sess, b=s&&s.b; if(!b || s.loading) return; const k=e.key;
+  if(e.target.closest('.rgdesc')) return;
   if(k==='ArrowUp'||k==='ArrowDown'){ e.preventDefault(); if(e.repeat) return; const p=rgPtr(b); if(p>=b.items.length) rgGo(); else rgVote(p,k==='ArrowUp'?'y':'n'); }
   else if(k==='ArrowLeft'||k==='ArrowRight'){
     e.preventDefault();
