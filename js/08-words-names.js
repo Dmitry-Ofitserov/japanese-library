@@ -121,16 +121,48 @@ const studyWordId=e=>e.studyId||e.word;
 const studyWordLabel=id=>id.startsWith('J|')?(S.jitenFutureById?.get(+id.slice(2))?.word||id):id;
 function jitenReading(text){
   text=String(text||'');
-  if(/\[[^\]]+\]/.test(text)) return toHira(text.replace(/([^\[\]]+)\[([^\[\]]+)\]/g,'$2').replace(/[\[\]]/g,''));
+  if(/\[[^\]]+\]/.test(text)){
+    let out='', last=0; const re=/([^\[\]]+)\[([^\[\]]+)\]/g; let m;
+    while((m=re.exec(text))){
+      const surface=m[1], kanji=surface.match(/([一-鿿々〆ヶ]+)$/);
+      out+=(kanji?surface.slice(0,-kanji[1].length):surface)+m[2]; last=re.lastIndex;
+    }
+    return toHira(out+text.slice(last).replace(/[\[\]]/g,''));
+  }
   const bare=jitenBare(text); return /^[\u3040-\u30ff\u30fc]+$/.test(bare)?toHira(bare):'';
 }
+function jitenNameEntry(id,entry){
+  return +id>=5000000||(entry&&entry.partsOfSpeech||[]).some(x=>/(?:name|surname|given|place)/i.test(String(x)));
+}
 function buildJitenFutureItems(order,rank,words,loans,pend){
-  const ix=S.jitenVocabIndex, out=[], seen=new Set(), aliasIds=new Map(), aliasSurfaceIds=new Map(), aliasForms=new Map(), entryForms=new Map(), entries=new Map();
+  const ix=S.jitenVocabIndex, out=[], seen=new Set(), aliasForms=new Map(), aliasSurfaceForms=new Map(), allAliasForms=new Map(), allAliasSurfaceForms=new Map(), entryForms=new Map(), entries=new Map();
   if(!ix||!ix.groups) return out;
   const formParts=entry=>{
     const forms=(entry.forms||[]).map(f=>({raw:String(f.text||''),bare:jitenBare(f.text),reading:jitenReading(f.text),readingIndex:f.readingIndex!=null&&Number.isInteger(+f.readingIndex)?+f.readingIndex:null,frequencyRank:f.frequencyRank!=null&&Number.isFinite(+f.frequencyRank)?+f.frequencyRank:null})).filter(f=>f.bare);
     return forms;
   };
+  const catalogs=new Map();
+  const episodeWordIds=new Map(Object.entries(ix.groups).map(([id,data])=>[id,new Set((data.wordIds||[]).map(Number))]));
+  order.forEach(g=>{
+    const data=ix.groups[g.id], catalog=S.jitenEntryCatalogs&&S.jitenEntryCatalogs.get(g.seriesId);
+    if(data&&catalog) catalogs.set(g.seriesId,catalog);
+  });
+  // Use the full series catalog to resolve detailed line words. The episode
+  // wordIds below still decide which future words are added to the library.
+  catalogs.forEach(catalog=>catalog.forEach((entry,value)=>{
+    const id=+value;
+    formParts(entry).forEach(f=>{
+      const surface=normWord(f.bare), key=surface+'|'+normWord(f.reading);
+      const item={id,form:f,entry};
+      if(!allAliasForms.has(key)) allAliasForms.set(key,[]); allAliasForms.get(key).push(item);
+      if(!allAliasSurfaceForms.has(surface)) allAliasSurfaceForms.set(surface,[]); allAliasSurfaceForms.get(surface).push(item);
+      // JMnedict name records share spellings and readings with vocabulary,
+      // but should never be used to assign a word's rank.
+      if(jitenNameEntry(id,entry)) return;
+      if(!aliasForms.has(key)) aliasForms.set(key,[]); aliasForms.get(key).push(item);
+      if(!aliasSurfaceForms.has(surface)) aliasSurfaceForms.set(surface,[]); aliasSurfaceForms.get(surface).push(item);
+    });
+  }));
   order.forEach(g=>{
     const data=ix.groups[g.id], catalog=S.jitenEntryCatalogs&&S.jitenEntryCatalogs.get(g.seriesId);
     if(!data||!catalog) return;
@@ -138,28 +170,52 @@ function buildJitenFutureItems(order,rank,words,loans,pend){
       const id=+value; if(entries.has(id)) return;
       const entry=catalog.get(id); if(!entry) return;
       entries.set(id,entry); const forms=formParts(entry); entryForms.set(id,forms);
-      forms.forEach(f=>{
-        const surface=normWord(f.bare), key=surface+'|'+normWord(f.reading);
-        if(!aliasIds.has(key)) aliasIds.set(key,new Set()); aliasIds.get(key).add(id);
-        if(!aliasSurfaceIds.has(surface)) aliasSurfaceIds.set(surface,new Set()); aliasSurfaceIds.get(surface).add(id);
-        if(!aliasForms.has(key)) aliasForms.set(key,[]); aliasForms.get(key).push({id,form:f});
-      });
     });
   });
-  const exactForm=(word,reading)=>{
-    const surface=normWord(word), read=normWord(toHira(reading||''));
-    let forms=read?aliasForms.get(surface+'|'+read):null;
-    if(!forms||!forms.length){
-      const ids=aliasSurfaceIds.get(surface); if(!ids||ids.size!==1) return null;
-      const id=ids.values().next().value, candidates=(entryForms.get(id)||[]).filter(f=>normWord(f.bare)===surface&&(!read||normWord(f.reading)===read));
-      forms=candidates.map(form=>({id,form}));
+  const glossStopWords=new Set(['a','an','the','to','of','in','on','at','for','with','by','as','be','is','are','one','someone','something','somebody','do','make','have','used','that','which']);
+  const glossTokens=value=>String(value||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim().split(/\s+/).filter(x=>x&&!glossStopWords.has(x));
+  const exactForm=(word,reading,groupId,gloss)=>{
+    const surface=normWord(word), kanaOnly=/^[\u3040-\u30ff\u30fc]+$/.test(String(word||''));
+    const read=normWord(toHira(reading||(kanaOnly?word:'')));
+    const episodeIds=episodeWordIds.get(groupId), rankOf=x=>x.form.frequencyRank==null?Infinity:x.form.frequencyRank;
+    const scoreForms=forms=>{
+      const wanted=new Set(glossTokens(gloss));
+      return [...forms.values()].map(x=>{
+      const meaningTokens=new Set((x.entry&&x.entry.meanings||[]).flatMap(glossTokens));
+      let score=0; wanted.forEach(token=>{ if(meaningTokens.has(token)) score++; });
+        return {x,score,rank:rankOf(x)};
+      }).sort((a,b)=>b.score-a.score||a.rank-b.rank||a.x.id-b.x.id);
+    };
+    const exactAll=read?allAliasForms.get(surface+'|'+read):allAliasSurfaceForms.get(surface);
+    const exactVocab=read?aliasForms.get(surface+'|'+read):aliasSurfaceForms.get(surface);
+    const exact=new Map((exactVocab||[]).filter(x=>normWord(x.form.bare)===surface&&(!read||normWord(x.form.reading)===read)&&x.form.readingIndex!=null).map(x=>[x.id+'|'+x.form.readingIndex,x]));
+    if(exact.size){
+      if(exact.size===1) return [...exact.values()][0];
+      if(episodeIds){ const contextual=[...exact.values()].filter(x=>episodeIds.has(x.id)); if(contextual.length===1) return contextual[0]; }
+      const scored=scoreForms(exact), best=scored[0];
+      const ties=scored.filter(x=>x.score===best.score);
+      if(best.score>0&&(ties.length===1||new Set(ties.map(x=>x.x.id)).size===1)) return best.x;
+      return read?best.x:null;
     }
-    const distinct=new Map((forms||[]).filter(x=>!read||normWord(x.form.reading)===read).map(x=>[x.id+'|'+x.form.readingIndex,x]));
-    return distinct.size===1?[...distinct.values()][0]:null;
+    // If the only exact spelling and reading Jiten has is a proper name, do
+    // not borrow a common-word rank from a different reading of that spelling.
+    if(read&&(exactAll||[]).some(x=>jitenNameEntry(x.id,x.entry))) return null;
+    // Some legacy annotations carry an alternate pronunciation for the same
+    // Jiten entry. Permit that only when the exact spelling and English sense
+    // agree with a single ranked vocabulary entry.
+    const sameSurface=new Map((aliasSurfaceForms.get(surface)||[]).filter(x=>normWord(x.form.bare)===surface&&x.form.readingIndex!=null&&rankOf(x)<486782).map(x=>[x.id+'|'+x.form.readingIndex,x]));
+    if(!sameSurface.size) return null;
+    const scored=scoreForms(sameSurface), best=scored[0];
+    if(!best||best.score===0) return null;
+    const ties=scored.filter(x=>x.score===best.score);
+    if(ties.length>1&&new Set(ties.map(x=>x.x.id)).size>1) return null;
+    return best.x;
   };
   [...words,...loans,...pend.values()].forEach(e=>{
-    const hit=exactForm(e.word,e.reading); if(!hit) return;
-    e.jitenId=hit.id; e.jitenReadingIndex=hit.form.readingIndex; e.jitenRank=hit.form.frequencyRank;
+    const hit=exactForm(e.word,e.reading,e.src&&e.src.gid,e.gloss||e.meaning||''); if(!hit) return;
+    const entry=hit.entry||catalogs.size&&[...catalogs.values()].map(c=>c.get(hit.id)).find(Boolean);
+    const fallbackRank=(entry&&entry.forms||[]).map(f=>f.frequencyRank).filter(x=>x!=null&&Number.isFinite(+x)).map(Number).sort((a,b)=>a-b)[0];
+    e.jitenId=hit.id; e.jitenReadingIndex=hit.form.readingIndex; e.jitenRank=hit.form.frequencyRank==null?fallbackRank:hit.form.frequencyRank;
   });
   const coveredIds=new Set();
   const legacySpellings=new Set([...words,...loans,...pend.values()].map(e=>e.word));
@@ -168,10 +224,8 @@ function buildJitenFutureItems(order,rank,words,loans,pend){
     if(primary) spellingCounts.set(primary.bare,(spellingCounts.get(primary.bare)||0)+1);
   }
   [...words,...loans,...pend.values()].filter(e=>!S.excl.has(e.src.gid)).forEach(e=>{
-    const surface=normWord(e.word), reading=normWord(toHira(e.reading||''));
-    const exact=aliasIds.get(surface+'|'+reading);
-    if(exact&&exact.size===1) coveredIds.add(exact.values().next().value);
-    else { const ids=aliasSurfaceIds.get(surface); if(ids&&ids.size===1) coveredIds.add(ids.values().next().value); }
+    const hit=exactForm(e.word,e.reading,e.src&&e.src.gid,e.gloss||e.meaning||'');
+    if(hit) coveredIds.add(hit.id);
   });
   order.forEach(g=>{
     const data=ix.groups[g.id]; if(!data) return;
@@ -389,7 +443,7 @@ function requestJitenRank(key,id,readingIndex,priority){
   pumpJitenRankQueue(); return promise;
 }
 function queueJitenRanksForLibrary(){
-  const all=[...(S.words||[]),...(S.loans||[]),...(S.jitenFutureItems||[]).map(x=>x.e)], unique=new Map();
+  const all=[...(S.words||[]),...(S.loans||[]),...(S.wpend&&S.wpend.values?S.wpend.values():[]),...(S.jitenFutureItems||[]).map(x=>x.e)], unique=new Map();
   all.forEach(e=>{ if(e.jitenId==null||e.jitenReadingIndex==null) return; const key=e.jitenId+'|'+e.jitenReadingIndex; if(!unique.has(key)) unique.set(key,{id:e.jitenId,readingIndex:e.jitenReadingIndex}); });
   unique.forEach((x,key)=>{ requestJitenRank(key,x.id,x.readingIndex,false).catch(()=>{}); });
 }
