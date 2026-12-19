@@ -147,6 +147,7 @@ function rgCell(it,k,positions){
   const e=c.w;
   const japanese=kanji?esc(c.k.k):furi(e.word,e.reading);
   const english=kanji?c.k.kw||'—':lxEn(e);
+  const mnemonic=kanji?(c.k.k.story||'No mnemonic yet.'):'';
   const st=wbSt(ridOf(c)), hard=forward?st.hj:st.he;
   const tag=[hard?'hard':'',it.first?'':'again'].filter(Boolean).join(' · ');
   const detail=kanji?null:rgWordDetails(e,english);
@@ -156,12 +157,13 @@ function rgCell(it,k,positions){
   const button=(vote,label,icon)=>'<button type="button" class="rgb '+vote+'" data-a="rg-v" data-v="'+vote+'" data-k="'+k+'" aria-label="'+label+'" aria-pressed="false" title="'+label+'">'+icon+'</button>';
 
   return '<div class="rgc" data-k="'+k+'">'+
-    '<div class="rghl rgjp'+(forward?'':' rga')+'" lang="ja"'+(kanji?'':' data-a="rg-play" data-k="'+k+'"')+'><span>'+japanese+'</span></div>'+
+    '<div class="rghl rgjp'+(kanji?' rgkanji':'')+(forward?'':' rga')+'" lang="ja"'+(kanji?'':' data-a="rg-play" data-k="'+k+'"')+'><span>'+japanese+'</span></div>'+
     '<div class="rghl rgen'+(forward?' rga':'')+'"><span>'+esc(english)+'</span></div>'+
     '<div class="rgmeta rga">'+badges+'</div>'+
     (tag?'<span class="rgtag">'+tag+'</span>':'')+
     (detail?.alternatives?'<div class="rgdict rga" title="'+escA(detail.alternatives)+'">'+esc(detail.alternatives)+'</div>':'')+
     (detail?'<div class="rgdesc rga" tabindex="0" aria-label="Description" title="'+escA(detail.usage)+'">'+esc(detail.usage)+'</div>':'')+
+    (kanji?'<div class="rgkmn rga'+(mnemonic.length>150?' compact':'')+'">'+esc(mnemonic)+'</div>':'')+
     '<div class="rgbt">'+button('p','Long-term: reviewed once every six block rounds','∞')+button('e','Easy: reviewed every other block round',ICO_EASY)+
     button('y','Remembered',RVI.yes)+button('n','Forgot',RVI.no)+'</div></div>';
 }
@@ -198,7 +200,7 @@ function rgRender(){
   const b=s.b, n=b.items.length, cols=n>5?2:1, rows=Math.ceil(n/cols);
   const positions=new Map(s.kind==='W'?lxItems().map(({e},i)=>[studyWordId(e),i+1]):[]);
   view.innerHTML='<section class="rvcard rgs">'+toolbar+top(rgLeft(s))+
-    '<div class="rgg" style="--rgc:'+cols+';--rgr:'+rows+'">'+b.items.map((it,k)=>rgCell(it,k,positions)).join('')+'</div>'+
+    '<div class="rgg'+(s.kind==='K'?' rgkanji':'')+'" style="--rgc:'+cols+';--rgr:'+rows+'">'+b.items.map((it,k)=>rgCell(it,k,positions)).join('')+'</div>'+
     '<div class="rgfoot"><button class="btn pri rgnext" data-a="rg-next" disabled>'+RVI.yes.replace('<path d="M5 12.5l4.5 4.5L19 7"/>','<path d="M12 4.5v14M6 13l6 6 6-6"/>')+'<span>'+(s.q.length?'Next '+Math.min(rgSize(),s.q.length):'Finish')+'</span><kbd>↑ / ↓</kbd></button>'+
       '<span class="rgkeys"><kbd>↑</kbd> yes <kbd>↓</kbd> no <kbd>←</kbd> <kbd>→</kbd> change last answer: forgot ↔ remembered ↔ easy ↔ permanent</span></div></section>';
   view.querySelectorAll('.rghl').forEach(heading=>rgResize.observe(heading));

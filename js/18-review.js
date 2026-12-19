@@ -129,9 +129,9 @@ function startSession(){
 function kanjiInfoHTML(k){
   const rd=(k.on||k.kun)?'<div class="km">'+(k.frame?'#'+k.frame+' · ':'')+(k.on?'音 '+esc(k.on):'')+(k.on&&k.kun&&k.kun!=='—'?' · ':'')+(k.kun&&k.kun!=='—'?'訓 '+esc(k.kun):'')+'</div>':'';
   const ws=[...allWordMap().values()].filter(w=>w.word.includes(k.k)).sort((a,b)=>b.learned-a.learned), occ=S.kocc.get(k.k)||[];
-  return rd+(ws.length?'<div class="cap2">In '+ws.length+' word'+(ws.length===1?'':'s')+'</div><div class="kws">'+ws.slice(0,6).map(kwRow).join('')+'</div>':'')+
-    (occ.length?'<div class="cap2">In '+occ.length+' line'+(occ.length===1?'':'s')+(occ.length>3?' · first 3':'')+'</div>'+occ.slice(0,3).map(o=>ksnip(o,k.k)).join(''):'')+
-    '<div class="story rvkmn">'+esc(k.story||'No mnemonic story in your sheet yet.')+'</div>'; 
+  return rd+'<div class="story">'+esc(k.story||'No mnemonic story in your sheet yet.')+'</div>'+
+    (ws.length?'<div class="cap2">In '+ws.length+' word'+(ws.length===1?'':'s')+'</div><div class="kws">'+ws.slice(0,6).map(kwRow).join('')+'</div>':'')+
+    (occ.length?'<div class="cap2">In '+occ.length+' line'+(occ.length===1?'':'s')+(occ.length>3?' · first 3':'')+'</div>'+occ.slice(0,3).map(o=>ksnip(o,k.k)).join(''):'');
 }
 function wordInfoHTML(e){
   return wordMeans(e)+formsBox(e)+examplesBox(e,true);
