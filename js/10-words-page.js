@@ -51,7 +51,9 @@ function lxPanelHTML(){
     lxNum('g1','Words per group',1,20,1)+lxNum('g2','Words per set',1,100,1,'a whole-set shuffle needs 12–20 active words')+
     '<div class="cap2">Each group</div>'+
     lxNum('rep','Each word in a row',0,5,1)+lxNum('ord','Rounds in order',0,5,1)+lxNum('shf','Rounds shuffled',0,5,1)+
-    '<div class="cap2">After each set</div>'+
+    '<div class="cap2">Combined groups</div>'+
+    lxNum('pair','Shuffled rounds of each combined pair',0,5,1,'groups 1+2 and 3+4, when present')+
+    '<div class="cap2">After each set</div>'+ 
     lxNum('mix','Shuffled rounds of the set',0,5,1,'successive round positions stay 12–20 words apart')+
     '<label class="lxf lxck"><input type="checkbox" data-lxk="all"'+(o.all?' checked':'')+'><span>A final shuffled round of everything<small>when more than one set is picked</small></span></label>'+
     '<label class="lxf lxck"><input type="checkbox" data-lxk="loop"'+(o.loop?' checked':'')+'><span>Start again when finished<small>with new random orders; each finished run is counted</small></span></label>'+
@@ -213,8 +215,8 @@ function wbPaintSel(){ view.querySelectorAll('.wmb[data-mb]').forEach(m=>m.class
     const ab=c.querySelector('[data-msq]'); if(ab){ const tot=Math.min(25,wbBlocks().length-+ab.dataset.msq); ab.textContent=(tot>0 && n>=tot)?'clear':'all'; } });
   const sel=new Set(S.lxsel); view.querySelectorAll('.wblk[data-blk]').forEach(b=>{ const on=sel.has(+b.dataset.blk); b.classList.toggle('sel',on); const s=b.querySelector('.wbs'); if(s) s.setAttribute('aria-pressed',String(on)); }); }
 function lxSet(k,v){ const o=S.lxs, num=(x,a,b)=>{ x=parseFloat(x); return isFinite(x)?Math.min(b,Math.max(a,x)):null; };
-  const R={f1:[0,10],f2:[0,10],f3:[0,10],fp:[0.2,2],g1:[1,20],g2:[1,100],rep:[0,5],ord:[0,5],shf:[0,5],mix:[0,5],p0:[.3,2],p1:[.3,2],gap:[.2,2],rate:[.6,1.6]};
-  if(R[k]){ let x=num(v,R[k][0],R[k][1]); if(x==null) return; if(['g1','g2','rep','ord','shf','mix','f1','f2','f3'].includes(k)) x=Math.round(x); o[k]=x; }
+  const R={f1:[0,10],f2:[0,10],f3:[0,10],fp:[0.2,2],g1:[1,20],g2:[1,100],rep:[0,5],ord:[0,5],shf:[0,5],pair:[0,5],mix:[0,5],p0:[.3,2],p1:[.3,2],gap:[.2,2],rate:[.6,1.6]};
+  if(R[k]){ let x=num(v,R[k][0],R[k][1]); if(x==null) return; if(['g1','g2','rep','ord','shf','pair','mix','f1','f2','f3'].includes(k)) x=Math.round(x); o[k]=x; }
   else o[k]=v;
   if(o.g2<o.g1) o.g2=o.g1;
   if(o.rep+o.ord+o.shf===0) o.rep=1;

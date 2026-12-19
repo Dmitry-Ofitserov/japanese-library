@@ -2,7 +2,7 @@
 /* a session: the picked blocks of 16 words from the word grid, split into sets (default 16) and groups (default 4).
    Each group: every word a few times in a row, then the group in order, then shuffled; each pair of groups is shuffled together; each set ends with shuffled rounds of the whole set.
    The thinking pause shrinks from the first pass to the last. */
-const LXD={burst:true,f1:5,f2:2,f3:4,fp:0.8,hardOnly:false,hardJ:false,hardE:false,loop:true,eng:'rec',g1:4,g2:WORD_BLOCK,rep:3,ord:1,shf:1,mix:2,p0:2,p1:1,gap:0.7,rate:1,cue:'both',dir:'je',perm:true,easy:true,all:false,vj:'',ve:''};
+const LXD={burst:true,f1:5,f2:2,f3:4,fp:0.8,hardOnly:false,hardJ:false,hardE:false,loop:true,eng:'rec',g1:4,g2:WORD_BLOCK,rep:3,ord:1,shf:1,pair:1,mix:2,p0:2,p1:1,gap:0.7,rate:1,cue:'both',dir:'je',perm:true,easy:true,all:false,vj:'',ve:''};
 S.lxs=Object.assign({},LXD,LS.get('lx.v1',{}));
 if(S.lxs.hardOnly){ S.lxs.hardJ=S.lxs.hardE=true; S.lxs.hardOnly=false; }
 const LXBlockMigration=S.lxs.v3!==1;
@@ -106,8 +106,11 @@ function lxPlan(words,o,hard){
       if(pairGroups.has(k)&&groupSizes[k-1]+groupSizes[k]===8&&gr[k-1].length+g.length>=2){
         const pair=gr[k-1].concat(g), first=k;
         C('mix','Groups '+first+'–'+(first+1),nm+' · groups '+first+'–'+(first+1)+' mixed');
-        gi=-1; const at=st.length; lxShuffle(pair,last).forEach(x=>W(x,P[2],'Two groups · shuffled'));
-        for(let j=at;j<st.length;j++){ st[j].pair=true; st[j].pairIndex=k===1?0:1; st[j].pairWords=pair; }
+        gi=-1; let prevPair=pair;
+        for(let round=0;round<o.pair;round++){ const at=st.length, shuffled=lxShuffle(pair,last,prevPair); shuffled.forEach(x=>W(x,P[2],'Two groups · shuffled · round '+(round+1)+' of '+o.pair));
+          for(let j=at;j<st.length;j++){ st[j].pair=true; st[j].pairIndex=k===1?0:1; st[j].pairWords=pair; }
+          prevPair=shuffled;
+        }
       }
     });
     gi=-1;
