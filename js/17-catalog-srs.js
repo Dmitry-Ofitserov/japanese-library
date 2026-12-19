@@ -88,16 +88,41 @@ function srsListen(db){
    Japanese / the English (hard), k = learned through a block review although its line isn't ticked yet.
    A block's count is the lowest count of its started words, its due day the earliest; a new word in a block makes it due today.
    Kanji use the same records under the key 'K|<kanji>', in blocks of 25 (deck order); a kanji block that was never reviewed is new, not due.
-   Interval after review number c: the table below (1,1,1,1,1,2,… days), then every 30 days. The due day is worked out from
+   Interval after review number c: the rounded 1.3× schedule below, capped at 60 days. The due day is worked out from
    the day the block was last completed (lc) and its count, so changing the table moves every block at once.
-   Easy words / kanji are shown only on review 1, 4, 7, … of their block (review number % 3 === 1); their count still goes up with the block. */
-const IVB=[1,1,1,1,1,2,2,2,2,2,3,3,3,4,4,4,5,5,5,6,7,7,8,9,10,11,12,13,15,16,17,19,21,23,26,28,30], IVCAP=30;
+   Easy words / kanji are shown every other review; permanent words / kanji every sixth. */
+const IVB=[1,1,2,2,3,4,5,6,8,11,13,18,24,30,39,51,60], IVCAP=60;
 const ivb=c=>c<=0?0:(c<=IVB.length?IVB[c-1]:IVCAP);
 const wbDueDay=(st,td)=>(st.lc && st.v!=null)?SD(st.lc)+ivb(st.v):(st.d==null?td:st.d);
 const isKr=w=>w.slice(0,2)==='K|';
 const permOf=w=>isKr(w)?S.permk.has(w.slice(2)):S.permw.has(w);
 const easyOf=w=>isKr(w)?S.easyk.has(w.slice(2)):S.easyw.has(w);
-const easyRound=n=>n%3===1;
+const easyRound=n=>n%2===1;
+const permanentRound=n=>(n-1)%6===0;
+const WB_SCHEDULE_VERSION=2;
+/* Convert old review counts by matching total scheduled days accumulated under each scale. */
+function wbMigrateCount(count){
+  count=Math.max(0,Math.floor(+count||0)); if(!count) return 0;
+  const old=[1,1,1,1,1,2,2,2,2,2,3,3,3,4,4,4,5,5,5,6,7,7,8,9,10,11,12,13,15,16,17,19,21,23,26,28,30];
+  let elapsed=0; for(let n=1;n<=count;n++) elapsed+=n<=old.length?old[n-1]:30;
+  let best=0, total=0, err=elapsed;
+  for(let n=1;n<=Math.max(count+20,1000);n++){
+    total+=ivb(n); const nextErr=Math.abs(total-elapsed);
+    if(nextErr<err){best=n;err=nextErr;} else if(total>elapsed && nextErr>err) break;
+  }
+  return best;
+}
+function wbMigrateRecords(){
+  let changed=false;
+  S.wb.forEach((value,key)=>{
+    if(value.sv>=WB_SCHEDULE_VERSION) return;
+    const st=Object.assign({},value), oldCount=Math.max(0,Math.floor(+st.v||0));
+    st.v=wbMigrateCount(oldCount); st.sv=WB_SCHEDULE_VERSION;
+    if(st.lc) st.d=SD(st.lc)+ivb(st.v);
+    S.wb.set(key,st); changed=true;
+  });
+  if(changed) wbPersist();
+}
 S.wb=new Map(Object.entries(LS.get('wb.v1',{}))); S.wbDocs=new Set(); S.wbReady=false; S.wbPend=new Map(); S._wbc=S._kbc=null;
 let wbLsT=null;
 function wbPersist(){ clearTimeout(wbLsT); wbLsT=setTimeout(()=>{ const c={}; S.wb.forEach((v,k)=>{ c[k]=v; }); LS.set('wb.v1',c); },400); }
@@ -113,7 +138,8 @@ function wbWrite(w,st){
     .catch(()=>{ note('A review could not be saved to the shared store. It is kept on this device.'); });
   WBQ.set(doc,p);
 }
-function wbSave(w,st){ st.u=Date.now(); S.wb.set(w,st); S._wbc=S._kbc=null; wbPersist(); wbWrite(w,st); }
+function wbSave(w,st){ st.sv=WB_SCHEDULE_VERSION; st.u=Date.now(); S.wb.set(w,st); S._wbc=S._kbc=null; wbPersist(); wbWrite(w,st); }
+wbMigrateRecords();
 function wbListen(db){
   try{ db.collection('wb').onSnapshot(snap=>{
     let changed=false;
@@ -124,6 +150,7 @@ function wbListen(db){
       S.wb.forEach((st,k)=>{ const r=remote.get(k); if(!r || (st.u||0)>(r.u||0)) S.wbPend.set(k,st); });
       const pend=[...S.wbPend]; S.wbPend.clear(); pend.forEach(([k,v])=>wbWrite(k,v));
     }
+    wbMigrateRecords();
     if(changed){ S._wbc=S._kbc=null; wbPersist(); wbRefresh(); }
   }, ()=>{}); }catch(e){}
 }
@@ -153,25 +180,25 @@ function kbBlocks(){
   S._kbc={td,list}; wbAuto(list); return list;
 }
 const blocksOf=kind=>kind==='K'?kbBlocks():wbBlocks();
-/* all = the block's words that are not permanent; ws = the ones shown in this round (easy ones sit out 2 rounds of 3) */
+/* all = every item in the block; ws = items included this round by their easy / permanent cadence */
 function wbBlock(ch,b,td,kind){
-  const now=Date.now(), K=kind==='K', all=ch.filter(x=>!permOf(studyWordId(x.e)));
-  const act=all.filter(x=>K || !x.g || wbKnown(studyWordId(x.e)));
+  const now=Date.now(), K=kind==='K', all=ch;
+  const act=all.filter(x=>K || permOf(studyWordId(x.e)) || !x.g || wbKnown(studyWordId(x.e)));
   /* a block only enters the review rotation once every word of it has been met (a ticked line, or learned through a block review) */
   const full=K || (!!all.length && act.length===all.length);
   let lc=0; act.forEach(x=>{ const st=wbSt(studyWordId(x.e)); if(st.lc) lc=Math.max(lc,st.lc); });
   let cnt=Infinity, dd=Infinity, nn=0, ez0=0;
   /* an easy word with no count yet (e.g. one that was permanent) goes along with its block instead of making it new */
-  act.forEach(x=>{ const st=wbSt(studyWordId(x.e)); if(st.v==null && easyOf(studyWordId(x.e))){ ez0++; return; } if(st.v==null){ nn++; cnt=0; if(!K) dd=Math.min(dd,td); } else { cnt=Math.min(cnt,st.v); dd=Math.min(dd,wbDueDay(st,td)); } });
+  act.forEach(x=>{ const id=studyWordId(x.e), st=wbSt(id); if(st.v==null && (easyOf(id)||permOf(id))){ ez0++; return; } if(st.v==null){ nn++; cnt=0; if(!K) dd=Math.min(dd,td); } else { cnt=Math.min(cnt,st.v); dd=Math.min(dd,wbDueDay(st,td)); } });
   if(act.length && cnt===Infinity){ cnt=0; nn=ez0; if(!K) dd=td; }
-  const c0=act.length?cnt:0, rn=c0+1, sit=!easyRound(rn);
-  const ws=all.filter(x=>!(sit && easyOf(studyWordId(x.e))));
+  const c0=act.length?cnt:0, rn=c0+1;
+  const ws=all.filter(x=>{ const id=studyWordId(x.e); return permOf(id)?permanentRound(rn):(!easyOf(id)||easyRound(rn)); });
   const done=ws.filter(x=>{ const st=wbSt(studyWordId(x.e)); return st.p && st.p>lc && st.p>=now-2*DAY; }).length;
   const hj=all.filter(x=>wbSt(studyWordId(x.e)).hj).length, he=all.filter(x=>wbSt(studyWordId(x.e)).he).length;
   const fresh=K && !!act.length && dd===Infinity;
   return {b, ch, all, ws, act:act.length, full, cnt:full&&act.length?cnt:null, due:full&&act.length&&dd!==Infinity?dd:null, isDue:full && !!act.length && dd<=td, nn:full?nn:0, done, tot:ws.length, hj, he, lc, rn, ne:all.length-ws.length, fresh, kind};
 }
-/* a due block whose words all sit this round out (easy) moves on by itself */
+/* a due block whose words all sit this round out (easy / long-term) moves on by itself */
 const WBAUTO=new Set();
 function wbAuto(list){ const td=today(), go=list.filter(k=>k.isDue && k.act && !k.tot && !WBAUTO.has(k.kind+k.b+':'+td));
   if(!go.length) return; go.forEach(k=>WBAUTO.add(k.kind+k.b+':'+td)); setTimeout(()=>{ go.forEach(k=>wbComplete(k,true)); wbRefresh(); },0); }

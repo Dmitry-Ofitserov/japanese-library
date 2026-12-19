@@ -162,7 +162,7 @@ function rgCell(it,k,positions){
     (tag?'<span class="rgtag">'+tag+'</span>':'')+
     (detail?.alternatives?'<div class="rgdict rga" title="'+escA(detail.alternatives)+'">'+esc(detail.alternatives)+'</div>':'')+
     (detail?'<div class="rgdesc rga" tabindex="0" aria-label="Description" title="'+escA(detail.usage)+'">'+esc(detail.usage)+'</div>':'')+
-    '<div class="rgbt">'+button('p','Permanently learned','∞')+button('e','Easy',ICO_EASY)+
+    '<div class="rgbt">'+button('p','Long-term: reviewed once every six block rounds','∞')+button('e','Easy: reviewed every other block round',ICO_EASY)+
     button('y','Remembered',RVI.yes)+button('n','Forgot',RVI.no)+'</div></div>';
 }
 function rgLeft(s){ return s.q.length+(s.b?s.b.items.filter(x=>x.vote==null).length:0); }

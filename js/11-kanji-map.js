@@ -81,7 +81,7 @@ function showKanji(ch,keep){
   const occ=S.kcur&&S.kcur.ch===ch?S.kcur.occ:(S.kocc.get(ch)||[]); S.kcur={ch,occ}; S.wcur=null;
   const st=kstate(ch,e.story), sheet=$('#kd'), nl=kNavList(), ni=nl.findIndex(x=>x.k===ch);
   const nav=ni>=0?'<span class="wnav knav"><button class="wnv" data-knav="-1" aria-label="Previous kanji" title="Previous kanji (←)"'+(ni>0?'':' disabled')+'>‹</button><span class="wnp">'+(ni+1)+' / '+nl.length+'</span><button class="wnv" data-knav="1" aria-label="Next kanji" title="Next kanji (→)"'+(ni<nl.length-1?'':' disabled')+'>›</button></span>':'';
-  const pb=inDeck?'<button class="nico permb'+(perm?' on':'')+'" data-permk="'+escA(ch)+'" aria-pressed="'+perm+'" title="'+(perm?'Permanently learned: never reviewed. Tap to put it back into reviews':'Mark as permanently learned: never reviewed')+'" aria-label="Permanently learned">∞</button>':'';
+  const pb=inDeck?'<button class="nico permb'+(perm?' on':'')+'" data-permk="'+escA(ch)+'" aria-pressed="'+perm+'" title="'+(perm?'Long-term: reviewed once every six block rounds. Tap to return to regular reviews':'Mark as long-term: reviewed once every six block rounds')+'" aria-label="Long-term review">∞</button>':'';
   sheet.classList.add('kfix'); sheet.setAttribute('aria-label','Kanji details');
   sheet.innerHTML='<div class="sin"><div class="wtop ktop"><button class="sx sxi" aria-label="Close" title="Close">×</button>'+(inDeck?kTimers(ch):'')+latSpan(learnedTs(ch))+'<span class="wshb">'+(inDeck?easyBtn('K|'+ch):'')+pb+'</span></div>'+
     '<div class="kh"><div class="kbig" lang="ja">'+esc(ch)+'</div><div class="kmeta"><div class="kt">'+esc(e.kw||(inDeck?'No keyword':'Not in your deck'))+'</div>'+

@@ -1,8 +1,8 @@
-/* ---------- kanji: start as new, permanently learned, review by blocks of 25, edited mnemonics ---------- */
+/* ---------- kanji: start as new, long-term review, review by blocks of 25, edited mnemonics ---------- */
 /* every kanji review saved before this moment was cleared: kanji start as new and get their first schedule when first reviewed */
 const KRESET=1795371423069, KBS=25;
 const kOld=(k,st)=>k[0]==='K' && ((st&&st.u)||0)<KRESET;
-/* kanji marked as permanently learned: counted as learned, never reviewed */
+/* kanji marked long-term: counted as learned, reviewed once every six block rounds */
 S.permk=new Set(LS.get('permk.v1',[]));
 function savePermK(){ LS.set('permk.v1',[...S.permk]); if(S.db) S.db.doc('settings/permk').set({ids:[...S.permk]}).catch(()=>{}); }
 function setPermK(ch,on){
@@ -88,7 +88,6 @@ function kStep(d){ const l=kNavList(), i=l.findIndex(x=>x.k===(S.kcur&&S.kcur.ch
 function kMarkCell(ch,scroll){ view.querySelectorAll('.kcell.wcur').forEach(x=>x.classList.remove('wcur')); const c=view.querySelector('.kcell[data-k="'+CSS.escape(ch)+'"]'); if(c){ c.classList.add('wcur'); if(scroll) c.scrollIntoView({block:'nearest'}); } }
 /* review timers in two aligned rows: direction, count, time since the last success / interval, then the bar */
 function kTimers(ch){
-  if(S.permk.has(ch)) return '<span class="wst wperm" title="Permanently learned: never reviewed">∞ permanent</span>';
   { const k=wbBlockOf('K|'+ch); return k?'<span class="wsts">'+blkStatHTML(k,'K|'+ch,wbSt('K|'+ch))+'</span>':''; }
   const row=(d,tag,lab)=>{ const x=cardStat('K|'+ch+'|'+d); if(!x) return '<span class="kti knw" title="'+lab+': not reviewed yet"><i>'+tag+'</i><b>new</b><span></span><span class="tb"></span></span>';
     return '<span class="kti'+(x.isDue?' isdue':'')+'" title="'+escA(lab+': rep count '+fmtCnt(x.c)+' · '+fmtDur(x.ago)+' since the last success / interval '+fmtDur(x.iv)+' · '+dueTxt(x))+'"><i>'+tag+'</i><b>'+fmtCnt(x.c)+'</b><span>'+agoIv(x)+'</span>'+tbar(x)+'</span>'; };

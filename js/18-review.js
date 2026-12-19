@@ -208,8 +208,8 @@ function renderCard(){
   const key=s.q[s.i], c=cardSides(key), first=!s.seen.has(key), it=S.cat.get(key)||S.wcat.get(key), WB=(it.kind==='W'||it.kind==='K')&&!!s.wb, st=WB?null:stOf(key), late=WB?0:Date.now()-due(st), rid=ridOf(it);
   if(s.tStart==null){ s.tStart=performance.now(); s.views=(s.views||0)+1; }
   const flags=(it.kind==='W'||it.kind==='K')?'<span class="rvflags">'+
-      '<button class="rvfl'+(easyOf(rid)?' on':'')+'" data-a="rv-easy" aria-pressed="'+easyOf(rid)+'" title="'+(easyOf(rid)?'Easy: reviewed every third round · tap to review it every round':'Easy: review it only every third round')+'">'+ICO_EASY+'</button>'+
-      '<button class="rvfl" data-a="rv-perm" title="I will never forget this '+(it.kind==='K'?'kanji':'word')+': stop reviewing it forever">∞</button></span>':'';
+      '<button class="rvfl'+(easyOf(rid)?' on':'')+'" data-a="rv-easy" aria-pressed="'+easyOf(rid)+'" title="'+(easyOf(rid)?'Easy: reviewed every other round · tap to review it every round':'Easy: review it every other round')+'">'+ICO_EASY+'</button>'+
+      '<button class="rvfl" data-a="rv-perm" title="Long-term: review this '+(it.kind==='K'?'kanji':'word')+' once every six block rounds">∞</button></span>':'';
   const tagR=WB?esc(wbTagR(it,first)):(st.nw?'new':'count '+fmtCnt(st.c)+(first?(late>=0?' · due':' · early'):' · again'));
   const btns=s.shown
     ? '<div class="rvbtns two">'+rvB('rv-no',RVI.no,'bad','Forgot: back in the pile','1')+rvB('rv-yes',RVI.yes,'good','Remembered','2')+'</div>'

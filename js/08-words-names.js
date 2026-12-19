@@ -500,17 +500,17 @@ function statChips(base,jpLab,enLab){
 }
 function wordStats(e){
   if(e.isName) return '';
-  if(S.permw.has(studyWordId(e))) return '<span class="wst wperm" title="Permanently learned: never reviewed">∞ permanent</span>';
   const st=wbSt(studyWordId(e)), k=wbBlockOf(studyWordId(e)); if(!k) return '';
   return blkStatHTML(k,studyWordId(e),st);
 }
 /* block status of a word or kanji: due / next review, count, easy and hard marks */
 function blkStatHTML(k,w,st){
-  const td=today(), ez=easyOf(w); let t=(k.kind==='K'?'Kanji block ':'Block ')+(k.b+1);
+  const td=today(), ez=easyOf(w), perm=permOf(w); let t=(k.kind==='K'?'Kanji block ':'Block ')+(k.b+1);
   if(k.fresh) t+=' · new, not reviewed yet';
   else if(k.act){ t+=k.isDue?(k.nn?' · new words, review today':' · due'):' · next review in '+(k.due-td)+'d'; if(k.cnt) t+=' · reviewed '+k.cnt+'×'; } else t+=' · not started';
-  if(ez){ const r=k.rn; let n=0; while(!easyRound(r+n)) n++; t+=n?' · easy: sits out '+(n===1?'the next round':'the next '+n+' rounds'):' · easy: in the next round'; }
-  return '<span class="wst wbst">'+esc(t)+'</span>'+(ez?'<span class="wst weasy">easy</span>':'')+(st.hj?'<span class="wst whj">hard JP</span>':'')+(st.he?'<span class="wst whe">hard EN</span>':''); }
+  if(ez){ const r=k.rn; let n=0; while(!easyRound(r+n)) n++; t+=n?' · easy: next in '+n+' round'+(n===1?'':'s'):' · easy: in the next round'; }
+  if(perm){ const r=k.rn; let n=0; while(!permanentRound(r+n)) n++; t+=' · long-term: next in '+n+' round'+(n===1?'':'s'); }
+  return '<span class="wst wbst">'+esc(t)+'</span>'+(perm?'<span class="wst wperm">long-term</span>':ez?'<span class="wst weasy">easy</span>':'')+(st.hj?'<span class="wst whj">hard JP</span>':'')+(st.he?'<span class="wst whe">hard EN</span>':''); }
 const ARROW='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M15.5 8.5L19 12l-3.5 3.5"/></svg>';
 function wordRow(e){
   const xs=e.isName?[]:['f','b'].map(d=>cardStat('W|'+e.word+'|'+d)), dueW=xs.some(x=>x&&x.isDue);
